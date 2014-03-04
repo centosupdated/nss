@@ -55,7 +55,7 @@
       </varlistentry>
 
       <varlistentry>
-        <term><option>status</option> <replaceable>count</replaceable></term>
+        <term><option>status</option></term>
         <listitem><simpara>returns whether nss-syinit is enabled or not.</simpara></listitem>
       </varlistentry>
 
@@ -67,13 +67,13 @@
 
     <para>The following example will query for the status of nss-sysinit:
       <programlisting>
-        /usr/bin/setup-nsssysinit --status
+        /usr/bin/setup-nsssysinit status
       </programlisting>
     </para>
 
     <para>The following example, when run as superuser, will turn on nss-sysinit:
       <programlisting>
-        /usr/bin/setup-nsssysinit --on
+        /usr/bin/setup-nsssysinit on
       </programlisting>
     </para>
 
@@ -81,7 +81,7 @@
 
   <refsection>
     <title>Files</title>
-    <para><filename>/usr/sbin/setup-nsssysinit</filename></para>
+    <para><filename>/usr/bin/setup-nsssysinit</filename></para>
   </refsection>
 
   <refsection>
