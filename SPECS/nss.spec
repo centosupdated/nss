@@ -20,7 +20,7 @@
 Summary:          Network Security Services
 Name:             nss
 Version:          3.15.4
-Release:          6%{?dist}
+Release:          7%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -104,6 +104,9 @@ Patch61:          nss-ecc-list-3.15.3.patch
 Patch62:          dont-hold-issuer-cert-handles-in-crl-cache.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=977673
 Patch63:          dont-disable-internal-module.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=963150
+# Remove when we update to nss-3.16.2
+Patch72: Free-dangling-reference.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -201,6 +204,9 @@ popd
 %patch61 -p0 -b .ecc-lists
 %patch62 -p0 -b .1034409
 %patch63 -p0 -b .1056036
+pushd nss
+%patch72 -p1 -b .dangling
+popd
 
 #########################################################
 # Higher-level libraries and test tools need access to
@@ -763,6 +769,10 @@ fi
 
 
 %changelog
+* Fri Jul 04 2014 Elio Maldonado <emaldona@redhat.com> - 3.15.4-7
+- Fix race-condition in certificate validation
+- Resolves: Bug 1116201
+
 * Mon Mar 03 2014 Elio Maldonado <emaldona@redhat.com> - 3.15.4-6
 - Disallow disabling the internal module
 - Resolves: Bug 1056036 - nss segfaults with opencryptoki module
