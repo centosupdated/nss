@@ -1,31 +1,17 @@
-diff --git a/lib/ssl/sslsock.c b/lib/ssl/sslsock.c
---- a/lib/ssl/sslsock.c
-+++ b/lib/ssl/sslsock.c
-@@ -1252,25 +1252,22 @@ SSL_CipherPrefGet(PRFileDesc *fd, PRInt3
- 	rv = ssl3_CipherPrefGet(ss, (ssl3CipherSuite)which, enabled);
-     }
-     return rv;
- }
- 
- SECStatus
- NSS_SetDomesticPolicy(void)
- {
--    SECStatus      status = SECSuccess;
+diff -up ./nsslib/ssl/sslsock.c.1026677 ./nsslib/ssl/sslsock.c
+--- ./nss/lib/ssl/sslsock.c.1026677	2014-07-05 08:56:37.137268923 -0700
++++ ./nss/lib/ssl/sslsock.c	2014-07-05 09:01:20.149518959 -0700
+@@ -1315,11 +1315,9 @@ NSS_SetDomesticPolicy(void)
      const PRUint16 *cipher;
  
      for (cipher = SSL_ImplementedCiphers; *cipher != 0; ++cipher) {
--	status = SSL_SetPolicy(*cipher, SSL_ALLOWED);
--	if (status != SECSuccess)
--	    break;
-+	SSL_SetPolicy(*cipher, SSL_ALLOWED);
+-        status = SSL_SetPolicy(*cipher, SSL_ALLOWED);
+-        if (status != SECSuccess)
+-            break;
++       SSL_SetPolicy(*cipher, SSL_ALLOWED);
      }
 -    return status;
 +    return SECSuccess;
  }
  
  SECStatus
- NSS_SetExportPolicy(void)
- {
-     return NSS_SetDomesticPolicy();
- }
- 

@@ -1,7 +1,8 @@
-%global nspr_version 4.10.2
-%global nss_util_version 3.15.4
-%global nss_softokn_fips_version 3.13.4
-%global nss_softokn_version 3.15.4
+%global nspr_version 4.10.6
+%global nss_util_version 3.16.2
+# adjust to the version that gets submitted for FIPS validation
+%global nss_softokn_fips_version 3.16.2
+%global nss_softokn_version 3.16.2
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global allTools "certutil cmsutil crlutil derdump modutil pk12util pp signtool signver ssltap vfychain vfyserv"
 
@@ -19,8 +20,8 @@
 
 Summary:          Network Security Services
 Name:             nss
-Version:          3.15.4
-Release:          7%{?dist}
+Version:          3.16.2
+Release:          2%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -83,8 +84,6 @@ Patch25:          nsspem-use-system-freebl.patch
 Patch40:          nss-3.14.0.0-disble-ocsp-test.patch
 # Fedora / RHEL-only patch, the templates directory was originally introduced to support mod_revocator
 Patch47:          utilwrap-include-templates.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=902171
-Patch48:          nss-versus-softoken-tests.patch
 # TODO remove when we switch to building nss without softoken
 Patch49:          nss-skip-bltest-and-fipstest.patch
 # This patch uses the gcc-iquote dir option documented at
@@ -99,14 +98,10 @@ Patch53:          Bug-1001841-disable-sslv2-tests.patch
 Patch55:          enable-fips-when-system-is-in-fips-mode.patch
 # rhbz: https://bugzilla.redhat.com/show_bug.cgi?id=1026677
 Patch56:          p-ignore-setpolicy.patch
-Patch61:          nss-ecc-list-3.15.3.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=921684
 Patch62:          dont-hold-issuer-cert-handles-in-crl-cache.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=977673
-Patch63:          dont-disable-internal-module.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=963150
-# Remove when we update to nss-3.16.2
-Patch72: Free-dangling-reference.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1007126
+Patch63:          manfixes.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -192,20 +187,17 @@ low level services.
 %patch25 -p0 -b .systemfreebl
 %patch40 -p0 -b .noocsptest
 %patch47 -p0 -b .templates
-%patch48 -p0 -b .crypto
 %patch49 -p0 -b .skipthem
 %patch50 -p0 -b .iquote
-%patch52 -p0 -b .disableSSL2
-%patch53 -p0 -b .disableSSL2
-%patch55 -p0 -b .852023
 pushd nss
-%patch56 -p1 -b .1026677
+%patch52 -p1 -b .disableSSL2libssl
+%patch53 -p1 -b .disableSSL2tests
 popd
-%patch61 -p0 -b .ecc-lists
+%patch55 -p0 -b .852023
+%patch56 -p0 -b .1026677
 %patch62 -p0 -b .1034409
-%patch63 -p0 -b .1056036
 pushd nss
-%patch72 -p1 -b .dangling
+%patch63 -p0 -b .missing_options
 popd
 
 #########################################################
@@ -224,6 +216,16 @@ done
 %{__cp} ./nss/lib/softoken/lowkeyi.h ./nss/cmd/rsaperf
 %{__cp} ./nss/lib/softoken/lowkeyti.h ./nss/cmd/rsaperf
 
+##### Remove util/freebl/softoken and low level tools
+######## Remove freebl, softoken and util
+%{__rm} -rf ./nss/lib/freebl
+%{__rm} -rf ./nss/lib/softoken
+%{__rm} -rf ./nss/lib/util
+######## Remove nss-softokn test tools as we already ran
+# the cipher test suite as part of the nss-softokn build
+%{__rm} -rf ./nss/cmd/bltest
+%{__rm} -rf ./nss/cmd/fipstest
+%{__rm} -rf ./nss/cmd/rsaperf_low
 
 %build
 
@@ -290,17 +292,6 @@ export USE_64
 # uncomment if the iquote patch is activated
 export IN_TREE_FREEBL_HEADERS_FIRST=1
 
-##### phase 1: remove util/freebl/softoken and low level tools
-#
-######## Remove freebl, softoken and util
-%{__rm} -rf ./mozilla/security/nss/lib/freebl
-%{__rm} -rf ./mozilla/security/nss/lib/softoken
-%{__rm} -rf ./mozilla/security/nss/lib/util
-######## Remove nss-softokn test tools
-%{__rm} -rf ./mozilla/security/nss/cmd/bltest
-%{__rm} -rf ./mozilla/security/nss/cmd/fipstest
-%{__rm} -rf ./mozilla/security/nss/cmd/rsaperf_low
-
 ##### phase 2: build the rest of nss
 # nss supports pluggable ecc
 NSS_ENABLE_ECC=1
@@ -319,10 +310,9 @@ pushd ./nss
 %{__make} clean_docs build_docs
 popd
 
-# and copy them here
-for m in "%{allTools}"; do 
-  cp ./nss/doc/nroff/${m}.1 .
-done
+# and copy them to the dist directory for %%install to find them
+%{__mkdir_p} ./dist/doc/nroff
+%{__cp} ./nss/doc/nroff/* ./dist/doc/nroff
 
 # Set up our package file
 # The nspr_version and nss_{util|softokn}_version globals used
@@ -384,7 +374,7 @@ done
  
 
 %check
-if [ $DISABLETEST -eq 1 ]; then
+if [ ${DISABLETEST:-0} -eq 1 ]; then
   echo "testing disabled"
   exit 0
 fi
@@ -448,12 +438,12 @@ find ./nss/tests -type f |\
 killall $RANDSERV || :
 
 rm -rf ./tests_results
-cd ./nss/tests/
+pushd ./nss/tests/
 # all.sh is the test suite script
 
 #  don't need to run all the tests when testing packaging
 #  nss_cycles: standard pkix upgradedb sharedb
-nss_tests="cipher libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains"
+nss_tests="libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains"
 #  nss_ssl_tests: crl bypass_normal normal_bypass normal_fips fips_normal iopr
 #  nss_ssl_run: cov auth stress
 #
@@ -464,19 +454,39 @@ nss_tests="cipher libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge 
 
 HOST=localhost DOMSUF=localdomain PORT=$MYRAND NSS_CYCLES=%{?nss_cycles} NSS_TESTS=%{?nss_tests} NSS_SSL_TESTS=%{?nss_ssl_tests} NSS_SSL_RUN=%{?nss_ssl_run} ./all.sh
 
-cd ../../
+popd
 
+# Normally, the grep exit status is 0 if selected lines are found and 1 otherwise,
+# Grep exits with status greater than 1 if an error ocurred. 
+# If there are test failures we expect TEST_FAILURES > 0 and GREP_EXIT_STATUS = 0, 
+# With no test failures we expect TEST_FAILURES = 0 and GREP_EXIT_STATUS = 1, whereas 
+# GREP_EXIT_STATUS > 1 would indicate an error in grep such as failure to find the log file.
 killall $RANDSERV || :
 
-TEST_FAILURES=`grep -c FAILED ./tests_results/security/localhost.1/output.log` || :
-# test suite is failing on arm and has for awhile let's run the test suite but make it non fatal on arm
+TEST_FAILURES=$(grep -c FAILED ./tests_results/security/localhost.1/output.log) || GREP_EXIT_STATUS=$?
+if [ ${GREP_EXIT_STATUS:-0} -eq 1 ]; then
+  echo "okay: test suite detected no failures"
+else
+# test suite is failing on arm and has for a while let's run the test suite but make it non fatal on arm
 %ifnarch %{arm}
-if [ $TEST_FAILURES -ne 0 ]; then
-  echo "error: test suite returned failure(s)"
-  exit 1
+  if [ ${GREP_EXIT_STATUS:-0} -eq 0 ]; then
+    # while a situation in which grep return status is 0 and it doesn't output
+    # anything shouldn't happen, set the default to something that is
+    # obviously wrong (-1)
+    echo "error: test suite had ${TEST_FAILURES:--1} test failure(s)"
+    exit 1
+  else
+    if [ ${GREP_EXIT_STATUS:-0} -eq 2 ]; then
+      echo "error: grep has not found log file"
+      exit 1
+    else
+      echo "error: grep failed with exit code: ${GREP_EXIT_STATUS}"
+      exit 1
+    fi
+  fi
+%endif
 fi
 echo "test suite completed"
-%endif
 
 %install
 
@@ -559,7 +569,7 @@ for f in nss-config setup-nsssysinit; do
 done
 # Copy the man pages for the nss tools
 for f in "%{allTools}"; do 
-   install -c -m 644 ${f}.1 $RPM_BUILD_ROOT%{_mandir}/man1/${f}.1
+  install -c -m 644 ./dist/doc/nroff/${f}.1 $RPM_BUILD_ROOT%{_mandir}/man1/${f}.1
 done
 # Copy the man pages for the configuration files
 for f in pkcs11.txt; do 
@@ -769,6 +779,21 @@ fi
 
 
 %changelog
+* Wed Aug 06 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-2
+- Restore missing options descriptions fix for certutil manpage
+- Document certutil options --dump-ext-val, --extGeneric, and --extSAN
+- Related: Bug 1124659 - Rebase RHEL 7 to at least NSS 3.16.1
+
+* Fri Aug 01 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-1
+- Rebase to nss-3.16.2
+- Resolves: Bug 1124659 - Rebase RHEL 7 to at least NSS 3.16.1 (FF 31)
+- Fix test failure detection in the %%check section
+- Move removal of unwanted source directories to the end of the %%prep section
+- Update various patches on account of the rebase
+- Remove unused patches rendered obsolete by the rebase
+- Fix libssl and test patches that disable ssl2 support
+- Replace expired PayPal test certificate that breaks the build
+
 * Fri Jul 04 2014 Elio Maldonado <emaldona@redhat.com> - 3.15.4-7
 - Fix race-condition in certificate validation
 - Resolves: Bug 1116201
