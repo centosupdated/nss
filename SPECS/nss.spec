@@ -21,7 +21,7 @@
 Summary:          Network Security Services
 Name:             nss
 Version:          3.16.2
-Release:          2%{?dist}
+Release:          7%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -102,6 +102,9 @@ Patch56:          p-ignore-setpolicy.patch
 Patch62:          dont-hold-issuer-cert-handles-in-crl-cache.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1007126
 Patch63:          manfixes.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1064636
+Patch77: cve-2014-1568-nss.patch
+Patch78: cve-2014-1568-nss-extra.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -198,6 +201,8 @@ popd
 %patch62 -p0 -b .1034409
 pushd nss
 %patch63 -p0 -b .missing_options
+%patch77 -p1 -b cve-2014-1568-nss
+%patch78 -p1 -b cve-2014-1568-nss-extra
 popd
 
 #########################################################
@@ -779,6 +784,13 @@ fi
 
 
 %changelog
+* Wed Sep 24 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-7
+- Resolves: Bug 1145433 - CVE-2014-1568
+
+* Wed Sep 24 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-6
+- Rolling back to commit e5fb6e476c179665976e906604496cbbb24f22a7
+- Related: Bug 1145433
+
 * Wed Aug 06 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-2
 - Restore missing options descriptions fix for certutil manpage
 - Document certutil options --dump-ext-val, --extGeneric, and --extSAN
