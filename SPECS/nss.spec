@@ -1,8 +1,8 @@
 %global nspr_version 4.10.6
-%global nss_util_version 3.16.2
+%global nss_util_version 3.16.2.3
 # adjust to the version that gets submitted for FIPS validation
 %global nss_softokn_fips_version 3.16.2
-%global nss_softokn_version 3.16.2
+%global nss_softokn_version 3.16.2.3
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global allTools "certutil cmsutil crlutil derdump modutil pk12util pp signtool signver ssltap vfychain vfyserv"
 
@@ -20,8 +20,8 @@
 
 Summary:          Network Security Services
 Name:             nss
-Version:          3.16.2
-Release:          7%{?dist}
+Version:          3.16.2.3
+Release:          2%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -100,11 +100,12 @@ Patch55:          enable-fips-when-system-is-in-fips-mode.patch
 Patch56:          p-ignore-setpolicy.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=921684
 Patch62:          dont-hold-issuer-cert-handles-in-crl-cache.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1007126
-Patch63:          manfixes.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1064636
-Patch77: cve-2014-1568-nss.patch
-Patch78: cve-2014-1568-nss-extra.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1050069
+Patch64: Crash-in-stan_GetCERTCertificate-rhbz1139349.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1083360
+# support TLS_FALLBACK_SCSV in tstclnt and ssltap
+Patch88: p-1083360.patch
+Patch89: certutil-man-supply-missing-options.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -200,10 +201,10 @@ popd
 %patch56 -p0 -b .1026677
 %patch62 -p0 -b .1034409
 pushd nss
-%patch63 -p0 -b .missing_options
-%patch77 -p1 -b cve-2014-1568-nss
-%patch78 -p1 -b cve-2014-1568-nss-extra
+%patch64 -p1 -b .1139349
+%patch88 -p1 -b .support_tls_fallback_scsv
 popd
+%patch89 -p0 -b .missing_options 
 
 #########################################################
 # Higher-level libraries and test tools need access to
@@ -784,6 +785,19 @@ fi
 
 
 %changelog
+* Tue Nov 25 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2.3-2
+- Restore patch for certutil man page
+- supply missing options descriptions
+- Resolves: Bug 1165525 - Upgrade to NSS 3.16.2.3 for Firefox 31.3
+
+* Wed Nov 19 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2.3-1
+- Resolves: Bug 1165525 - Upgrade to NSS 3.16.2.3 for Firefox 31.3
+- Support TLS_FALLBACK_SCSV in tstclnt and ssltap
+
+* Fri Sep 26 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-8
+- Fix crash in stan_GetCERTCertificate
+- Resolves: Bug 1139349
+
 * Wed Sep 24 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-7
 - Resolves: Bug 1145433 - CVE-2014-1568
 

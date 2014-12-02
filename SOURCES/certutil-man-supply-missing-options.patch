@@ -1,6 +1,6 @@
-diff -up doc/certutil.xml.missing_options doc/certutil.xml
---- doc/certutil.xml.missing_options	2014-08-06 08:05:31.515329622 -0700
-+++ doc/certutil.xml	2014-08-06 08:06:16.520764486 -0700
+diff -up ./nss/doc/certutil.xml.missing_options ./nss/doc/certutil.xml
+--- ./nss/doc/certutil.xml.missing_options	2014-11-25 10:14:22.068846717 -0800
++++ ./nss/doc/certutil.xml	2014-11-25 10:17:49.810974243 -0800
 @@ -204,6 +204,11 @@ If this option is not used, the validity
        </varlistentry>
  
