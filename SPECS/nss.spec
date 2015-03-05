@@ -21,7 +21,7 @@
 Summary:          Network Security Services
 Name:             nss
 Version:          3.16.2.3
-Release:          2%{?dist}
+Release:          5%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -101,11 +101,15 @@ Patch56:          p-ignore-setpolicy.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=921684
 Patch62:          dont-hold-issuer-cert-handles-in-crl-cache.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1050069
-Patch64: Crash-in-stan_GetCERTCertificate-rhbz1139349.patch
+Patch64: Crash-in-stan_GetCERTCertificate-rhbz1094468.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1083360
 # support TLS_FALLBACK_SCSV in tstclnt and ssltap
-Patch88: p-1083360.patch
+Patch88:          p-1083360.patch
 Patch89: certutil-man-supply-missing-options.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1111901
+Patch90:          Bug-1174527-fixsegfault.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1050069
+Patch91:          nss-3.16-tcache-race.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -201,10 +205,14 @@ popd
 %patch56 -p0 -b .1026677
 %patch62 -p0 -b .1034409
 pushd nss
-%patch64 -p1 -b .1139349
+%patch64 -p1 -b .1094468
 %patch88 -p1 -b .support_tls_fallback_scsv
 popd
-%patch89 -p0 -b .missing_options 
+%patch89 -p0 -b .missing_options
+ pushd nss
+%patch90 -p1 -b .1174527
+popd
+%patch91 -p0 -b .race 
 
 #########################################################
 # Higher-level libraries and test tools need access to
@@ -290,7 +298,7 @@ export NSS_BUILD_WITHOUT_SOFTOKEN=1
 NSS_USE_SYSTEM_SQLITE=1
 export NSS_USE_SYSTEM_SQLITE
 
-%ifarch x86_64 ppc64 ia64 s390x sparc64 aarch64
+%if %{__isa_bits} == 64
 USE_64=1
 export USE_64
 %endif
@@ -396,7 +404,7 @@ export FREEBL_NO_DEPEND
 BUILD_OPT=1
 export BUILD_OPT
 
-%ifarch x86_64 ppc64 ia64 s390x sparc64 aarch64
+%if %{__isa_bits} == 64
 USE_64=1
 export USE_64
 %endif
@@ -785,44 +793,52 @@ fi
 
 
 %changelog
+* Mon Jan 19 2015 Elio Maldonado <emaldona@redhat.com> - 3.16.2.3-5
+- Reverse the sense of a test in patch to fix pk12util segfault
+- Resolves: Bug 1174527 - Segfault in pk12util when using -l option with certain .p12 files
+
+* Thu Jan 08 2015 Elio Maldonado <emaldona@redhat.com> - 3.16.2.3-4
+- Fix race condition
+- Resolves: Bug 1094468 - 389-ds-base server reported crash in stan_GetCERTCertificate
+- under the replication replay failure condition
+
+* Wed Jan 07 2015 Elio Maldonado <emaldona@redhat.com> - 3.16.2.3-3
+- Resolves: Bug 1174527 - Segfault in pk12util when using -l option with certain .p12 files
+
 * Tue Nov 25 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2.3-2
 - Restore patch for certutil man page
 - supply missing options descriptions
-- Resolves: Bug 1165525 - Upgrade to NSS 3.16.2.3 for Firefox 31.3
+- Resolves: Bug 1158161 - Upgrade to NSS 3.16.2.3 for Firefox 31.3
 
-* Wed Nov 19 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2.3-1
-- Resolves: Bug 1165525 - Upgrade to NSS 3.16.2.3 for Firefox 31.3
+* Thu Nov 13 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-10
+- Resolves: Bug 1158161 - Upgrade to NSS 3.16.2.3 for Firefox 31.3
 - Support TLS_FALLBACK_SCSV in tstclnt and ssltap
 
-* Fri Sep 26 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-8
+* Mon Sep 29 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-9
+- Resolves: Bug 1145434 - CVE-2014-1568
+- Using a release number higher than on rhel-7.0 branch
+
+* Mon Aug 11 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-4
 - Fix crash in stan_GetCERTCertificate
-- Resolves: Bug 1139349
+- Resolves: Bug 1094468
 
-* Wed Sep 24 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-7
-- Resolves: Bug 1145433 - CVE-2014-1568
+* Tue Aug 05 2014 Elio Maldonado <pbrobinson@redhat.com> 3.16.2-3
+- Generic 32/64 bit platform detection (fix ppc64le build)
+- Resolves: Bug 1125619 - nss fails to build on arch: ppc64le (missing dependencies)
+- Fix contributed by Peter Robinson <pbrobinson@redhat.com>
 
-* Wed Sep 24 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-6
-- Rolling back to commit e5fb6e476c179665976e906604496cbbb24f22a7
-- Related: Bug 1145433
+* Fri Aug 01 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-2
+- Fix libssl and test patches that disable ssl2 support
+- Resolves: Bug 1123435
+- Replace expired PayPal test certificate with current one
 
-* Wed Aug 06 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-2
-- Restore missing options descriptions fix for certutil manpage
-- Document certutil options --dump-ext-val, --extGeneric, and --extSAN
-- Related: Bug 1124659 - Rebase RHEL 7 to at least NSS 3.16.1
-
-* Fri Aug 01 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-1
+* Tue Jul 08 2014 Elio Maldonado <emaldona@redhat.com> - 3.16.2-1
 - Rebase to nss-3.16.2
-- Resolves: Bug 1124659 - Rebase RHEL 7 to at least NSS 3.16.1 (FF 31)
+- Resolves: Bug 1103252 - Rebase RHEL 7.1 to at least NSS 3.16.1 (FF 31)
 - Fix test failure detection in the %%check section
 - Move removal of unwanted source directories to the end of the %%prep section
 - Update various patches on account of the rebase
 - Remove unused patches rendered obsolete by the rebase
-- Fix libssl and test patches that disable ssl2 support
-- Replace expired PayPal test certificate that breaks the build
-
-* Fri Jul 04 2014 Elio Maldonado <emaldona@redhat.com> - 3.15.4-7
-- Fix race-condition in certificate validation
-- Resolves: Bug 1116201
 
 * Mon Mar 03 2014 Elio Maldonado <emaldona@redhat.com> - 3.15.4-6
 - Disallow disabling the internal module
