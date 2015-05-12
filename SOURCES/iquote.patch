@@ -9,6 +9,18 @@ diff -up ./nss/cmd/bltest/Makefile.iquote ./nss/cmd/bltest/Makefile
  
  
  #######################################################################
+diff -up ./nss/cmd/certutil/Makefile.iquote ./nss/cmd/certutil/Makefile
+--- ./nss/cmd/certutil/Makefile.iquote	2015-03-25 15:52:30.276938803 -0700
++++ ./nss/cmd/certutil/Makefile	2015-03-25 15:53:53.044536721 -0700
+@@ -37,6 +37,8 @@ include $(CORE_DEPTH)/coreconf/rules.mk
+ # (6) Execute "component" rules. (OPTIONAL)                           #
+ #######################################################################
+ 
++INCLUDES += -iquote $(DIST)/../private/nss
++INCLUDES += -iquote $(DIST)/../public/nss
+ 
+ 
+ #######################################################################
 diff -up ./nss/cmd/httpserv/Makefile.iquote ./nss/cmd/httpserv/Makefile
 --- ./nss/cmd/httpserv/Makefile.iquote	2014-01-18 11:33:15.058108851 -0800
 +++ ./nss/cmd/httpserv/Makefile	2014-01-18 11:34:08.913478276 -0800

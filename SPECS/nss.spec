@@ -1,5 +1,5 @@
-%global nspr_version 4.10.6
-%global nss_util_version 3.16.2.3
+%global nspr_version 4.10.8
+%global nss_util_version 3.18.0
 # adjust to the version that gets submitted for FIPS validation
 %global nss_softokn_fips_version 3.16.2
 %global nss_softokn_version 3.16.2.3
@@ -20,8 +20,8 @@
 
 Summary:          Network Security Services
 Name:             nss
-Version:          3.16.2.3
-Release:          5%{?dist}
+Version:          3.18.0
+Release:          2.2%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -71,6 +71,8 @@ Source24:         cert9.db.xml
 Source25:         key3.db.xml
 Source26:         key4.db.xml
 Source27:         secmod.db.xml
+Source30:         PayPalRootCA.cert
+Source31:         PayPalICA.cert
 
 Patch2:           add-relro-linker-option.patch
 Patch3:           renegotiate-transitional.patch
@@ -98,18 +100,14 @@ Patch53:          Bug-1001841-disable-sslv2-tests.patch
 Patch55:          enable-fips-when-system-is-in-fips-mode.patch
 # rhbz: https://bugzilla.redhat.com/show_bug.cgi?id=1026677
 Patch56:          p-ignore-setpolicy.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=921684
-Patch62:          dont-hold-issuer-cert-handles-in-crl-cache.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1050069
-Patch64: Crash-in-stan_GetCERTCertificate-rhbz1094468.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1083360
-# support TLS_FALLBACK_SCSV in tstclnt and ssltap
-Patch88:          p-1083360.patch
-Patch89: certutil-man-supply-missing-options.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1111901
-Patch90:          Bug-1174527-fixsegfault.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1050069
-Patch91:          nss-3.16-tcache-race.patch
+# Update the root CA list to 2.4 from NSS 3.18.1 (the only change in NSS 3.18.1)
+Patch91: nss-3.18.1-ca-2.3-to-2.4.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1151037
+Patch95: expired-cert.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1153994
+Patch96: syntaxfix.patch
+# Patch to keep the TLS protocol versions that are enabled by default
+Patch98: nss-revert-tls-version-defaults.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -184,13 +182,17 @@ low level services.
 %{__cp} %{SOURCE17} -f ./nss/tests/libpkix/certs
 %{__cp} %{SOURCE18} -f ./nss/tests/libpkix/certs
 %{__cp} %{SOURCE19} -f ./nss/tests/libpkix/certs
+%{__cp} %{SOURCE30} -f ./nss/tests/libpkix/certs
+%{__cp} %{SOURCE31} -f ./nss/tests/libpkix/certs
 %setup -q -T -D -n %{name}-%{version} -a 12
 
 %patch2 -p0 -b .relro
 %patch3 -p0 -b .transitional
 %patch6 -p0 -b .libpem
 %patch16 -p0 -b .539183
-%patch18 -p0 -b .646045
+pushd nss
+%patch18 -p1 -b .646045
+popd
 # link pem against buildroot's freebl, essential when mixing and matching
 %patch25 -p0 -b .systemfreebl
 %patch40 -p0 -b .noocsptest
@@ -203,16 +205,13 @@ pushd nss
 popd
 %patch55 -p0 -b .852023
 %patch56 -p0 -b .1026677
-%patch62 -p0 -b .1034409
+%patch91 -p1 -b .pre-ca-2.4
 pushd nss
-%patch64 -p1 -b .1094468
-%patch88 -p1 -b .support_tls_fallback_scsv
+%patch95 -p1 -b .renewed_paypal_cert
+%patch96 -p1 -b .syntax_fix
+# attention, reverting patch98, keep -R
+%patch98 -p1 -R -b .keep_tls_default
 popd
-%patch89 -p0 -b .missing_options
- pushd nss
-%patch90 -p1 -b .1174527
-popd
-%patch91 -p0 -b .race 
 
 #########################################################
 # Higher-level libraries and test tools need access to
@@ -457,7 +456,7 @@ pushd ./nss/tests/
 
 #  don't need to run all the tests when testing packaging
 #  nss_cycles: standard pkix upgradedb sharedb
-nss_tests="libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains"
+%global nss_tests "libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains"
 #  nss_ssl_tests: crl bypass_normal normal_bypass normal_fips fips_normal iopr
 #  nss_ssl_run: cov auth stress
 #
@@ -537,7 +536,7 @@ done
 %{__install} -p -m 644 %{SOURCE6} $RPM_BUILD_ROOT/%{_sysconfdir}/pki/nssdb/cert9.db
 %{__install} -p -m 644 %{SOURCE7} $RPM_BUILD_ROOT/%{_sysconfdir}/pki/nssdb/key4.db
 %{__install} -p -m 644 %{SOURCE8} $RPM_BUILD_ROOT/%{_sysconfdir}/pki/nssdb/pkcs11.txt
-     
+
 # Copy the development libraries we want
 for file in libcrmf.a libnssb.a libnssckfw.a
 do
@@ -793,6 +792,21 @@ fi
 
 
 %changelog
+* Tue Apr 28 2015 Kai Engert <kaie@redhat.com> - 3.18.0-2.2
+- On RHEL 7.1 keep the TLS version defaults unchanged.
+
+* Thu Apr 23 2015 Kai Engert <kaie@redhat.com> - 3.18.0-2.1
+- Update to CKBI 2.4 from NSS 3.18.1 (the only change in NSS 3.18.1)
+
+* Fri Apr 17 2015 Elio Maldonado <emaldona@redhat.com> - 3.18.0-2
+- Update and reenable nss-646045.patch on account of the rebase
+- Resolves: Bug 1211371 - Rebase nss to 3.18 for Firefox 38 ESR [RHEL7.1]
+
+* Tue Apr 14 2015 Elio Maldonado <emaldona@redhat.com> - 3.18.0-1
+- Resolves: Bug 1211371 - Rebase nss to 3.18 for Firefox 38 ESR [RHEL7.1]
+- Fix shell syntax error on nss/tests/all.sh
+- Replace expired PayPal test certificate that breaks the build
+
 * Mon Jan 19 2015 Elio Maldonado <emaldona@redhat.com> - 3.16.2.3-5
 - Reverse the sense of a test in patch to fix pk12util segfault
 - Resolves: Bug 1174527 - Segfault in pk12util when using -l option with certain .p12 files
