@@ -1,8 +1,10 @@
 %global nspr_version 4.10.8
-%global nss_util_version 3.18.0
+%global nss_util_version 3.19.1
 # adjust to the version that gets submitted for FIPS validation
 %global nss_softokn_fips_version 3.16.2
 %global nss_softokn_version 3.16.2.3
+%global required_softokn_build_version -9
+
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global allTools "certutil cmsutil crlutil derdump modutil pk12util pp signtool signver ssltap vfychain vfyserv"
 
@@ -20,15 +22,15 @@
 
 Summary:          Network Security Services
 Name:             nss
-Version:          3.18.0
-Release:          2.2%{?dist}
+Version:          3.19.1
+Release:          3%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
 Requires:         nspr >= %{nspr_version}
 Requires:         nss-util >= %{nss_util_version}
 # TODO: revert to same version as nss once we are done with the merge
-Requires:         nss-softokn%{_isa} >= %{nss_softokn_version}
+Requires:         nss-softokn%{_isa} >= %{nss_softokn_version}%{required_softokn_build_version}
 Requires:         nss-system-init
 Requires(post):   %{_sbindir}/update-alternatives
 Requires(postun): %{_sbindir}/update-alternatives
@@ -36,7 +38,7 @@ BuildRoot:        %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)
 BuildRequires:    nspr-devel >= %{nspr_version}
 # TODO: revert to same version as nss once we are done with the merge
 # Using '>=' but on RHEL the requires should be '='
-BuildRequires:    nss-softokn-devel >= %{nss_softokn_version}
+BuildRequires:    nss-softokn-devel >= %{nss_softokn_version}%{required_softokn_build_version}
 BuildRequires:    nss-util-devel >= %{nss_util_version}
 BuildRequires:    sqlite-devel
 BuildRequires:    zlib-devel
@@ -100,14 +102,9 @@ Patch53:          Bug-1001841-disable-sslv2-tests.patch
 Patch55:          enable-fips-when-system-is-in-fips-mode.patch
 # rhbz: https://bugzilla.redhat.com/show_bug.cgi?id=1026677
 Patch56:          p-ignore-setpolicy.patch
-# Update the root CA list to 2.4 from NSS 3.18.1 (the only change in NSS 3.18.1)
-Patch91: nss-3.18.1-ca-2.3-to-2.4.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1151037
-Patch95: expired-cert.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1153994
-Patch96: syntaxfix.patch
 # Patch to keep the TLS protocol versions that are enabled by default
 Patch98: nss-revert-tls-version-defaults.patch
+Patch99: ssl-server-min-key-sizes.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -205,13 +202,8 @@ pushd nss
 popd
 %patch55 -p0 -b .852023
 %patch56 -p0 -b .1026677
-%patch91 -p1 -b .pre-ca-2.4
-pushd nss
-%patch95 -p1 -b .renewed_paypal_cert
-%patch96 -p1 -b .syntax_fix
-# attention, reverting patch98, keep -R
-%patch98 -p1 -R -b .keep_tls_default
-popd
+%patch98 -p0 -b .keep_tls_default
+%patch99 -p0 -b .min_key_sizes
 
 #########################################################
 # Higher-level libraries and test tools need access to
@@ -224,7 +216,7 @@ for file in ${pemNeedsFromSoftoken}; do
     %{__cp} ./nss/lib/softoken/${file}.h ./nss/lib/ckfw/pem/
 done
 
-# Copying these header util the upstream bug is accepted
+# Copying these header until the upstream bug is accepted
 # Upstream https://bugzilla.mozilla.org/show_bug.cgi?id=820207
 %{__cp} ./nss/lib/softoken/lowkeyi.h ./nss/cmd/rsaperf
 %{__cp} ./nss/lib/softoken/lowkeyti.h ./nss/cmd/rsaperf
@@ -792,6 +784,18 @@ fi
 
 
 %changelog
+* Wed Jun 10 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-3
+- Reenable a patch that had been mistakenly disabled
+- Resolves: Bug 1224451
+
+* Wed Jun 10 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-2
+- Build against nss-softokn-3.16.2.3-9
+- Resolves: Bug 1224451
+
+* Fri Jun 05 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-1
+- Rebase to nss-3.19.1
+- Resolves: Bug 1224451
+
 * Tue Apr 28 2015 Kai Engert <kaie@redhat.com> - 3.18.0-2.2
 - On RHEL 7.1 keep the TLS version defaults unchanged.
 

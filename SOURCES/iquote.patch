@@ -187,3 +187,14 @@ diff -up ./nss/lib/nss/Makefile.iquote ./nss/lib/nss/Makefile
  
  #######################################################################
  # (7) Execute "local" rules. (OPTIONAL).                              #
+diff -up ./nss/lib/ssl/Makefile.iquote ./nss/lib/ssl/Makefile
+--- ./nss/lib/ssl/Makefile.iquote	2015-06-05 15:42:16.661963153 -0700
++++ ./nss/lib/ssl/Makefile	2015-06-05 15:43:25.862697604 -0700
+@@ -49,6 +49,7 @@ include $(CORE_DEPTH)/coreconf/rules.mk
+ # (6) Execute "component" rules. (OPTIONAL)                           #
+ #######################################################################
+ 
++INCLUDES += -iquote $(DIST)/../public/nss
+ 
+ 
+ #######################################################################
