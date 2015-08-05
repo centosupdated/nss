@@ -3,7 +3,7 @@
 # adjust to the version that gets submitted for FIPS validation
 %global nss_softokn_fips_version 3.16.2
 %global nss_softokn_version 3.16.2.3
-%global required_softokn_build_version -9
+%global required_softokn_build_version -11
 
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global allTools "certutil cmsutil crlutil derdump modutil pk12util pp signtool signver ssltap vfychain vfyserv"
@@ -23,7 +23,7 @@
 Summary:          Network Security Services
 Name:             nss
 Version:          3.19.1
-Release:          3%{?dist}
+Release:          5%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -105,6 +105,13 @@ Patch56:          p-ignore-setpolicy.patch
 # Patch to keep the TLS protocol versions that are enabled by default
 Patch98: nss-revert-tls-version-defaults.patch
 Patch99: ssl-server-min-key-sizes.patch
+# Add support for sha384 tls cipher suites, dss ciper suites, and
+# server-side dhe key exchange
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=102794
+# TODO: File upstream bug for sha384 tls cipher suites support
+Patch101: dhe-sha384-dss-support.patch
+Patch102: prfnonsha256.patch
+Patch103: sha384-client-verify.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -204,6 +211,11 @@ popd
 %patch56 -p0 -b .1026677
 %patch98 -p0 -b .keep_tls_default
 %patch99 -p0 -b .min_key_sizes
+pushd nss
+%patch101 -p1 -b .dhe_and_sha384
+%patch102 -p1 -b .prfnonsha256
+%patch103 -p1 -b .sha384_client_verify
+popd
 
 #########################################################
 # Higher-level libraries and test tools need access to
@@ -231,6 +243,13 @@ done
 %{__rm} -rf ./nss/cmd/bltest
 %{__rm} -rf ./nss/cmd/fipstest
 %{__rm} -rf ./nss/cmd/rsaperf_low
+
+pushd nss/tests/ssl
+# Create versions of sslcov.txt and sslstress.txt that disable tests
+# for SSL2 and EXPORT ciphers.
+cat sslcov.txt| sed -r "s/^([^#].*EXPORT|^[^#].*SSL2)/#disabled \1/" > sslcov.noSSL2orExport.txt
+cat sslstress.txt| sed -r "s/^([^#].*EXPORT|^[^#].*SSL2)/#disabled \1/" > sslstress.noSSL2orExport.txt
+popd
 
 %build
 
@@ -784,6 +803,16 @@ fi
 
 
 %changelog
+* Mon Jun 29 2015 Kai Engert <kaie@redhat.com> - 3.19.1-5
+- Incremental patches to fix SSL/TLS test suite execution,
+  fix the earlier SHA384 patch, and inform clients to use SHA384 with
+  certificate_verify if required by NSS.
+
+* Thu Jun 18 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-4
+- Add support for sha384 tls cipher suites
+- Add support for server-side hde key exchange
+- Add support for DSS+SHA256 ciphersuites
+
 * Wed Jun 10 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-3
 - Reenable a patch that had been mistakenly disabled
 - Resolves: Bug 1224451
