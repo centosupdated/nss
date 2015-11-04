@@ -23,7 +23,7 @@
 Summary:          Network Security Services
 Name:             nss
 Version:          3.19.1
-Release:          5%{?dist}
+Release:          7%{?dist}.2
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -803,6 +803,15 @@ fi
 
 
 %changelog
+* Wed Oct 21 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-7.el7_2
+- Rebuild against updated NSPR
+
+* Wed Oct 21 2015 Kai Engert <kaie@redhat.com> - 3.19.1-7.el7_1.1
+- Rebuild against updated NSPR
+
+* Mon Jun 29 2015 Kai Engert <kaie@redhat.com> - 3.19.1-6
+- experimental build
+
 * Mon Jun 29 2015 Kai Engert <kaie@redhat.com> - 3.19.1-5
 - Incremental patches to fix SSL/TLS test suite execution,
   fix the earlier SHA384 patch, and inform clients to use SHA384 with
