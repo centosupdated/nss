@@ -3,7 +3,7 @@
 # adjust to the version that gets submitted for FIPS validation
 %global nss_softokn_fips_version 3.16.2
 %global nss_softokn_version 3.16.2.3
-%global required_softokn_build_version -11
+%global required_softokn_build_version -13
 
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global allTools "certutil cmsutil crlutil derdump modutil pk12util pp signtool signver ssltap vfychain vfyserv"
@@ -23,7 +23,7 @@
 Summary:          Network Security Services
 Name:             nss
 Version:          3.19.1
-Release:          7%{?dist}.2
+Release:          18%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -102,16 +102,34 @@ Patch53:          Bug-1001841-disable-sslv2-tests.patch
 Patch55:          enable-fips-when-system-is-in-fips-mode.patch
 # rhbz: https://bugzilla.redhat.com/show_bug.cgi?id=1026677
 Patch56:          p-ignore-setpolicy.patch
-# Patch to keep the TLS protocol versions that are enabled by default
-Patch98: nss-revert-tls-version-defaults.patch
 Patch99: ssl-server-min-key-sizes.patch
-# Add support for sha384 tls cipher suites, dss ciper suites, and
+# Add support for sha384 tls cipher suites, dss cipher suites, and
 # server-side dhe key exchange
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=102794
-# TODO: File upstream bug for sha384 tls cipher suites support
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=923089
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=951455
 Patch101: dhe-sha384-dss-support.patch
 Patch102: prfnonsha256.patch
 Patch103: sha384-client-verify.patch
+# Fix flaws in Patch53 which caused needed tests to be skipped which could hide errors
+Patch104: fix-disable-sslv2-tests.patch
+# Fix Patch52 which caused NULL ciphers failures
+Patch105: fix-disable-sslv2-libssl.patch
+# Enables veriying fix for TLS_RSA_WITH_NULL_... not working in RHEL7
+# Partial set of the required ciphers to be enabled by default
+Patch106: additional-cipher-suites-enabled-by-default.patch
+Patch107: sslinfo-fix-info.patch
+Patch108: fix-min-library-version-in-SSLVersionRange.patch
+Patch109: enable-ecdsa-ciphers-by-default.patch
+# Enable by default two additional ciphers and fix order of two tables 
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=923089
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=951455
+Patch110: reorder-cipher-suites.patch
+# Expand client side CLI options for ocsp stapling and SNI tests
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=923089
+Patch111: ocsp_stapling_sslauth_sni_tests_client_side_fixes.patch
+# TODO: File a bug upstream with and expanded patch
+Patch112: rh1238290.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -209,13 +227,24 @@ pushd nss
 popd
 %patch55 -p0 -b .852023
 %patch56 -p0 -b .1026677
-%patch98 -p0 -b .keep_tls_default
 %patch99 -p0 -b .min_key_sizes
 pushd nss
 %patch101 -p1 -b .dhe_and_sha384
 %patch102 -p1 -b .prfnonsha256
 %patch103 -p1 -b .sha384_client_verify
 popd
+%patch104 -p0 -b .fix_skipping
+%patch105 -p0 -b .null_ciphers
+%patch106 -p0 -b .1245627
+%patch107 -p0 -b .fix_info
+%patch108 -p0 -b .1171318
+%patch109 -p0 -b .enable_ecdsa
+%patch110 -p0 -b .order
+%patch111 -p0 -b .ocsp_sni
+pushd nss
+%patch112 -p1 -b .1238290
+popd
+
 
 #########################################################
 # Higher-level libraries and test tools need access to
@@ -476,6 +505,11 @@ pushd ./nss/tests/
 # global nss_ssl_tests "normal_fips"
 # global nss_ssl_run "cov auth"
 
+# Temporarily disabling ssl stress tests for s390
+%ifarch s390
+%global nss_ssl_run "cov auth"
+%endif
+
 HOST=localhost DOMSUF=localdomain PORT=$MYRAND NSS_CYCLES=%{?nss_cycles} NSS_TESTS=%{?nss_tests} NSS_SSL_TESTS=%{?nss_ssl_tests} NSS_SSL_RUN=%{?nss_ssl_run} ./all.sh
 
 popd
@@ -561,7 +595,7 @@ do
 done
 
 # Copy the binaries we ship as unsupported
-for file in atob btoa derdump ocspclnt pp selfserv strsclnt symkeyutil tstclnt vfyserv vfychain
+for file in atob btoa derdump listsuites ocspclnt pp selfserv strsclnt symkeyutil tstclnt vfyserv vfychain
 do
   %{__install} -p -m 755 dist/*.OBJ/bin/$file $RPM_BUILD_ROOT/%{unsupported_tools_directory}
 done
@@ -704,6 +738,7 @@ fi
 %{unsupported_tools_directory}/atob
 %{unsupported_tools_directory}/btoa
 %{unsupported_tools_directory}/derdump
+%{unsupported_tools_directory}/listsuites
 %{unsupported_tools_directory}/ocspclnt
 %{unsupported_tools_directory}/pp
 %{unsupported_tools_directory}/selfserv
@@ -803,14 +838,52 @@ fi
 
 
 %changelog
-* Wed Oct 21 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-7.el7_2
+* Wed Oct 21 2015 Kai Engert <kaie@redhat.com> - 3.19.1-18
 - Rebuild against updated NSPR
 
-* Wed Oct 21 2015 Kai Engert <kaie@redhat.com> - 3.19.1-7.el7_1.1
-- Rebuild against updated NSPR
+* Thu Sep 03 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-17
+- Change the required_softokn_build_version back to -13
+- Ensure we use nss-softokn-3.16.2.3-13.el7_1
 
-* Mon Jun 29 2015 Kai Engert <kaie@redhat.com> - 3.19.1-6
-- experimental build
+* Thu Sep 03 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-16
+- Fix check for public key size of DSA certificates
+- Use size of prime P not the size of dsa.publicValue
+
+* Mon Aug 31 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-15
+- Reorder the cipher suites and enable two more by default
+
+* Sun Aug 30 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-14
+- Update the required_softokn_build_version to -14
+- Add references to bugs filed upstream for new patches
+- Merge ocsp stapling and sslauth sni tests patches into one
+
+* Sat Aug 29 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-13
+- Reorder the cipher suites and enable two more by default
+- Fix some of the ssauth sni and ocsp stapling tests
+
+* Thu Aug 27 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-12
+- Support TLS > 1.0 by support while still allowing to connect to SSL3 only servers
+- Enable ECDSA cipher suites by default, a subset of the ones requested
+
+* Wed Aug 26 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-11
+- Support TLS > 1.0 by support while still allowing to connect to SSL3 only servers
+
+* Mon Aug 17 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-10
+- Fix to correctly report integrity mechanism for TLS_RSA_WITH_AES_256_GCM_SHA384
+
+* Mon Aug 10 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-9
+- Fix checks to skip ssl2/export cipher suites tests to not skip needed tests
+- Fix libssl ssl2/export disabling patch to handle NULL cipher cases
+- Enable additional cipher suites by default
+
+* Thu Jul 16 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-8
+- Add links to filed upstream bugs to better track patches in spec file
+
+* Tue Jul 07 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-7
+- Package listsuites as part of the unsupported tools
+
+* Thu Jul 02 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-6
+- Bump the release tag
 
 * Mon Jun 29 2015 Kai Engert <kaie@redhat.com> - 3.19.1-5
 - Incremental patches to fix SSL/TLS test suite execution,
@@ -824,30 +897,34 @@ fi
 
 * Wed Jun 10 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-3
 - Reenable a patch that had been mistakenly disabled
-- Resolves: Bug 1224451
 
 * Wed Jun 10 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-2
 - Build against nss-softokn-3.16.2.3-9
-- Resolves: Bug 1224451
 
 * Fri Jun 05 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-1
 - Rebase to nss-3.19.1
-- Resolves: Bug 1224451
+- Resolves: Bug 1228913 - Rebase to nss-3.19.1 for CVE-2015-4000 [RHEL-7.1]
 
-* Tue Apr 28 2015 Kai Engert <kaie@redhat.com> - 3.18.0-2.2
-- On RHEL 7.1 keep the TLS version defaults unchanged.
+* Tue Apr 28 2015 Kai Engert <kaie@redhat.com> - 3.18.0-6
+- Backport mozbz#1155922 to support SHA512 signatures with TLS 1.2
 
-* Thu Apr 23 2015 Kai Engert <kaie@redhat.com> - 3.18.0-2.1
+* Thu Apr 23 2015 Kai Engert <kaie@redhat.com> - 3.18.0-5
 - Update to CKBI 2.4 from NSS 3.18.1 (the only change in NSS 3.18.1)
 
-* Fri Apr 17 2015 Elio Maldonado <emaldona@redhat.com> - 3.18.0-2
-- Update and reenable nss-646045.patch on account of the rebase
-- Resolves: Bug 1211371 - Rebase nss to 3.18 for Firefox 38 ESR [RHEL7.1]
+* Fri Apr 17 2015 Elio Maldonado <emaldona@redhat.com> - 3.18.0-4
+- Update and reeneable nss-646045.patch on account of the rebase
+- Resolves: Bug 1200898 - Rebase nss to 3.18 for Firefox 38 ESR [RHEL7.1]
 
-* Tue Apr 14 2015 Elio Maldonado <emaldona@redhat.com> - 3.18.0-1
-- Resolves: Bug 1211371 - Rebase nss to 3.18 for Firefox 38 ESR [RHEL7.1]
+* Tue Apr 14 2015 Elio Maldonado <emaldona@redhat.com> - 3.18.0-3
 - Fix shell syntax error on nss/tests/all.sh
+- Resolves: Bug 1200898 - Rebase nss to 3.18 for Firefox 38 ESR [RHEL7.1]
+
+* Fri Apr 10 2015 Elio Maldonado <emaldona@redhat.com> - 3.18.0-2
 - Replace expired PayPal test certificate that breaks the build
+- Resolves: Bug 1200898 - Rebase nss to 3.18 for Firefox 38 ESR [RHEL7.1]
+
+* Mon Mar 30 2015 Elio Maldonado <emaldona@redhat.com> - 3.18.0-1
+- Resolves: Bug 1200898 - Rebase nss to 3.18 for Firefox 38 ESR [RHEL7.1]
 
 * Mon Jan 19 2015 Elio Maldonado <emaldona@redhat.com> - 3.16.2.3-5
 - Reverse the sense of a test in patch to fix pk12util segfault
