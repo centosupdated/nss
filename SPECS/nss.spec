@@ -23,7 +23,7 @@
 Summary:          Network Security Services
 Name:             nss
 Version:          3.19.1
-Release:          18%{?dist}
+Release:          19%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -130,6 +130,7 @@ Patch110: reorder-cipher-suites.patch
 Patch111: ocsp_stapling_sslauth_sni_tests_client_side_fixes.patch
 # TODO: File a bug upstream with and expanded patch
 Patch112: rh1238290.patch
+Patch113: cve-2015-7575-minimal.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -243,6 +244,7 @@ popd
 %patch111 -p0 -b .ocsp_sni
 pushd nss
 %patch112 -p1 -b .1238290
+%patch113 -p1 -b .cve-2015-7575
 popd
 
 
@@ -337,9 +339,11 @@ export NSS_BUILD_WITHOUT_SOFTOKEN=1
 NSS_USE_SYSTEM_SQLITE=1
 export NSS_USE_SYSTEM_SQLITE
 
-%if %{__isa_bits} == 64
+%ifnarch noarch
+%if 0%{__isa_bits} == 64
 USE_64=1
 export USE_64
+%endif
 %endif
 
 # uncomment if the iquote patch is activated
@@ -443,9 +447,11 @@ export FREEBL_NO_DEPEND
 BUILD_OPT=1
 export BUILD_OPT
 
-%if %{__isa_bits} == 64
+%ifnarch noarch
+%if 0%{__isa_bits} == 64
 USE_64=1
 export USE_64
+%endif
 %endif
 
 export NSS_BLTEST_NOT_AVAILABLE=1
@@ -838,6 +844,10 @@ fi
 
 
 %changelog
+* Tue Dec 15 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-19
+- Prevent TLS 1.2 Transcript Collision attacks against MD5 in key exchange protocol
+- Resolves: Bug 1289883
+
 * Wed Oct 21 2015 Kai Engert <kaie@redhat.com> - 3.19.1-18
 - Rebuild against updated NSPR
 
