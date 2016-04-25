@@ -1,0 +1,36 @@
+diff -up ./cmd/selfserv/selfserv.c.abi_test ./cmd/selfserv/selfserv.c
+--- ./cmd/selfserv/selfserv.c.abi_test	2016-02-22 06:12:27.089047751 -0800
++++ ./cmd/selfserv/selfserv.c	2016-02-22 06:15:46.969659328 -0800
+@@ -432,7 +432,7 @@ printSecurityInfo(PRFileDesc *fd)
+ 	       channel.authKeyBits, suite.authAlgorithmName,
+ 	       channel.keaKeyBits,  suite.keaTypeName,
+                channel.compressionMethodName,
+-               channel.extendedMasterSecretUsed ? "Yes": "No");
++               channel.reservedNotSupported ? "Yes": "No");
+     	}
+     }
+     if (verbose) {
+diff -up ./cmd/tstclnt/tstclnt.c.abi_test ./cmd/tstclnt/tstclnt.c
+--- ./cmd/tstclnt/tstclnt.c.abi_test	2016-02-22 06:16:49.820593866 -0800
++++ ./cmd/tstclnt/tstclnt.c	2016-02-22 06:18:16.908117535 -0800
+@@ -133,7 +133,7 @@ void printSecurityInfo(PRFileDesc *fd)
+ 	       channel.authKeyBits, suite.authAlgorithmName,
+ 	       channel.keaKeyBits,  suite.keaTypeName,
+                channel.compressionMethodName,
+-               channel.extendedMasterSecretUsed ? "Yes": "No");
++               channel.reservedNotSupported ? "Yes": "No");
+     	}
+     }
+     cert = SSL_RevealCert(fd);
+diff -up ./external_tests/ssl_gtest/tls_agent.cc.abi_test ./external_tests/ssl_gtest/tls_agent.cc
+--- ./external_tests/ssl_gtest/tls_agent.cc.abi_test	2016-02-22 06:18:56.890439746 -0800
++++ ./external_tests/ssl_gtest/tls_agent.cc	2016-02-22 06:19:59.264382368 -0800
+@@ -405,7 +405,7 @@ void TlsAgent::EnableExtendedMasterSecre
+ }
+ 
+ void TlsAgent::CheckExtendedMasterSecret(bool expected) {
+-  ASSERT_EQ(expected, info_.extendedMasterSecretUsed != PR_FALSE)
++  ASSERT_EQ(expected, info_.reservedNotSupported != PR_FALSE)
+       << "unexpected extended master secret state for " << name_;
+ }
+ 

@@ -1,7 +1,7 @@
-diff -up ./nss/lib/ssl/sslsock.c.1171318 ./nss/lib/ssl/sslsock.c
---- ./nss/lib/ssl/sslsock.c.1171318	2015-08-26 13:21:57.225290386 -0700
-+++ ./nss/lib/ssl/sslsock.c	2015-08-26 13:23:28.037507487 -0700
-@@ -91,7 +91,7 @@ static sslOptions ssl_defaults = {
+diff -up ./lib/ssl/sslsock.c.1171318 ./lib/ssl/sslsock.c
+--- ./lib/ssl/sslsock.c.1171318	2016-02-04 10:57:08.489310227 -0800
++++ ./lib/ssl/sslsock.c	2016-02-04 11:02:59.290818001 -0800
+@@ -92,7 +92,7 @@ static sslOptions ssl_defaults = {
   * default range of enabled SSL/TLS protocols
   */
  static SSLVersionRange versions_defaults_stream = {

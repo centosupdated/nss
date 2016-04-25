@@ -1,7 +1,12 @@
-diff -up nss/lib/pk11wrap/pk11pars.c.fips nss/lib/pk11wrap/pk11pars.c
---- nss/lib/pk11wrap/pk11pars.c.fips	2013-05-28 14:43:24.000000000 -0700
-+++ nss/lib/pk11wrap/pk11pars.c	2013-07-10 18:54:16.733465910 -0700
-@@ -150,6 +150,10 @@ SECMOD_CreateModule(const char *library,
+diff --git a/lib/pk11wrap/pk11pars.c b/lib/pk11wrap/pk11pars.c
+--- a/lib/pk11wrap/pk11pars.c
++++ b/lib/pk11wrap/pk11pars.c
+@@ -159,16 +159,20 @@ SECMOD_CreateModuleEx(const char *librar
+     if (parameters) {
+ 	mod->libraryParams = PORT_ArenaStrdup(mod->arena,parameters);
+     }
+     if (config) {
+ 	/* XXX: Apply configuration */
      }
      mod->internal   = NSSUTIL_ArgHasFlag("flags","internal",nssc);
      mod->isFIPS     = NSSUTIL_ArgHasFlag("flags","FIPS",nssc);
@@ -12,10 +17,20 @@ diff -up nss/lib/pk11wrap/pk11pars.c.fips nss/lib/pk11wrap/pk11pars.c
      mod->isCritical = NSSUTIL_ArgHasFlag("flags","critical",nssc);
      slotParams      = NSSUTIL_ArgGetParamValue("slotParams",nssc);
      mod->slotInfo   = NSSUTIL_ArgParseSlotInfo(mod->arena,slotParams,
-diff -up nss/lib/pk11wrap/pk11util.c.fips nss/lib/pk11wrap/pk11util.c
---- nss/lib/pk11wrap/pk11util.c.fips	2013-05-28 14:43:24.000000000 -0700
-+++ nss/lib/pk11wrap/pk11util.c	2013-07-10 18:54:16.734465927 -0700
-@@ -95,6 +95,25 @@ SECMOD_Shutdown() 
+ 							&mod->slotInfoCount);
+     if (slotParams) PORT_Free(slotParams);
+     /* new field */
+     mod->trustOrder  = NSSUTIL_ArgReadLong("trustOrder",nssc,
+ 					NSSUTIL_DEFAULT_TRUST_ORDER,NULL);
+diff --git a/lib/pk11wrap/pk11util.c b/lib/pk11wrap/pk11util.c
+--- a/lib/pk11wrap/pk11util.c
++++ b/lib/pk11wrap/pk11util.c
+@@ -90,16 +90,35 @@ SECMOD_Shutdown()
+ #endif
+     if (secmod_PrivateModuleCount) {
+     	PORT_SetError(SEC_ERROR_BUSY);
+ 	return SECFailure;
+     }
      return SECSuccess;
  }
  
@@ -41,7 +56,17 @@ diff -up nss/lib/pk11wrap/pk11util.c.fips nss/lib/pk11wrap/pk11util.c
  
  /*
   * retrieve the internal module
-@@ -417,7 +436,7 @@ SECMOD_DeleteInternalModule(const char *
+  */
+ SECMODModule *
+ SECMOD_GetInternalModule(void)
+ {
+    return internalModule;
+@@ -412,17 +431,17 @@ SECMOD_DeleteModule(const char *name, in
+  */
+ SECStatus
+ SECMOD_DeleteInternalModule(const char *name) 
+ {
+     SECMODModuleList *mlp;
      SECMODModuleList **mlpp;
      SECStatus rv = SECFailure;
  
@@ -50,19 +75,39 @@ diff -up nss/lib/pk11wrap/pk11util.c.fips nss/lib/pk11wrap/pk11util.c
  	PORT_SetError(SEC_ERROR_MODULE_STUCK);
  	return rv;
      }
-@@ -888,7 +907,7 @@ SECMOD_DestroyModuleList(SECMODModuleLis
+     if (!moduleLock) {
+     	PORT_SetError(SEC_ERROR_NOT_INITIALIZED);
+ 	return rv;
+     }
+ 
+@@ -883,17 +902,17 @@ SECMOD_DestroyModuleList(SECMODModuleLis
+     SECMODModuleList *lp;
+ 
+     for ( lp = list; lp != NULL; lp = SECMOD_DestroyModuleListElement(lp)) ;
+ }
+ 
  PRBool
  SECMOD_CanDeleteInternalModule(void)
  {
 -    return (PRBool) (pendingModule == NULL);
-+    return (PRBool) ((pendingModule == NULL) && !SECMOD_GetSystemFIPSEnabled()); 
++    return (PRBool) ((pendingModule == NULL) && !SECMOD_GetSystemFIPSEnabled());
  }
  
  /*
-diff -up nss/lib/pk11wrap/secmodi.h.fips nss/lib/pk11wrap/secmodi.h
---- nss/lib/pk11wrap/secmodi.h.fips	2013-07-10 18:55:06.358298154 -0700
-+++ nss/lib/pk11wrap/secmodi.h	2013-07-10 18:56:52.050069372 -0700
-@@ -116,7 +116,12 @@ PK11SymKey *pk11_TokenKeyGenWithFlagsAnd
+  * check to see if the module has added new slots. PKCS 11 v2.20 allows for
+  * modules to add new slots, but never remove them. Slots cannot be added 
+  * between a call to C_GetSlotLlist(Flag, NULL, &count) and the subsequent
+  * C_GetSlotList(flag, &data, &count) so that the array doesn't accidently
+  * grow on the caller. It is permissible for the slots to increase between
+diff --git a/lib/pk11wrap/secmodi.h b/lib/pk11wrap/secmodi.h
+--- a/lib/pk11wrap/secmodi.h
++++ b/lib/pk11wrap/secmodi.h
+@@ -108,17 +108,22 @@ SECStatus PBE_PK11ParamToAlgid(SECOidTag
+ PK11SymKey *pk11_TokenKeyGenWithFlagsAndKeyType(PK11SlotInfo *slot,
+ 	CK_MECHANISM_TYPE type, SECItem *param, CK_KEY_TYPE keyType, 
+ 	int keySize, SECItem *keyId, CK_FLAGS opFlags, 
+ 	PK11AttrFlags attrFlags, void *wincx);
+ 
  CK_MECHANISM_TYPE pk11_GetPBECryptoMechanism(SECAlgorithmID *algid,
                     SECItem **param, SECItem *pwd, PRBool faulty3DES);
  
@@ -76,3 +121,8 @@ diff -up nss/lib/pk11wrap/secmodi.h.fips nss/lib/pk11wrap/secmodi.h
  
  extern void pk11sdr_Init(void);
  extern void pk11sdr_Shutdown(void);
+ 
+ /*
+  * Private to pk11wrap.
+  */
+ 

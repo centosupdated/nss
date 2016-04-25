@@ -1,9 +1,13 @@
-%global nspr_version 4.10.8
-%global nss_util_version 3.19.1
+%global nspr_version 4.11.0
+%global nss_util_version 3.21.0
+%global nss_util_build -2.2
 # adjust to the version that gets submitted for FIPS validation
 %global nss_softokn_fips_version 3.16.2
 %global nss_softokn_version 3.16.2.3
-%global required_softokn_build_version -13
+# Attention: Separate softokn versions for build and runtime.
+%global runtime_required_softokn_build_version -14.2
+# Building NSS doesn't require the softokn -13 build.
+%global build_required_softokn_build_version -13
 
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global allTools "certutil cmsutil crlutil derdump modutil pk12util pp signtool signver ssltap vfychain vfyserv"
@@ -22,15 +26,15 @@
 
 Summary:          Network Security Services
 Name:             nss
-Version:          3.19.1
-Release:          19%{?dist}
+Version:          3.21.0
+Release:          9%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
 Requires:         nspr >= %{nspr_version}
-Requires:         nss-util >= %{nss_util_version}
+Requires:         nss-util >= %{nss_util_version}%{nss_util_build}
 # TODO: revert to same version as nss once we are done with the merge
-Requires:         nss-softokn%{_isa} >= %{nss_softokn_version}%{required_softokn_build_version}
+Requires:         nss-softokn%{_isa} >= %{nss_softokn_version}%{runtime_required_softokn_build_version}
 Requires:         nss-system-init
 Requires(post):   %{_sbindir}/update-alternatives
 Requires(postun): %{_sbindir}/update-alternatives
@@ -38,8 +42,8 @@ BuildRoot:        %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)
 BuildRequires:    nspr-devel >= %{nspr_version}
 # TODO: revert to same version as nss once we are done with the merge
 # Using '>=' but on RHEL the requires should be '='
-BuildRequires:    nss-softokn-devel >= %{nss_softokn_version}%{required_softokn_build_version}
-BuildRequires:    nss-util-devel >= %{nss_util_version}
+BuildRequires:    nss-softokn-devel >= %{nss_softokn_version}%{build_required_softokn_build_version}
+BuildRequires:    nss-util-devel >= %{nss_util_version}%{nss_util_build}
 BuildRequires:    sqlite-devel
 BuildRequires:    zlib-devel
 BuildRequires:    pkgconfig
@@ -82,7 +86,7 @@ Patch6:           nss-enable-pem.patch
 Patch16:          nss-539183.patch
 Patch18:          nss-646045.patch
 # must statically link pem against the freebl in the buildroot
-# Needed only when freebl on tree has new APIS
+# Needed only when sources on tree have new APIS
 Patch25:          nsspem-use-system-freebl.patch
 # TODO: Remove this patch when the ocsp test are fixed
 Patch40:          nss-3.14.0.0-disble-ocsp-test.patch
@@ -97,40 +101,60 @@ Patch49:          nss-skip-bltest-and-fipstest.patch
 # headers are older. Such is the case when starting an update with API changes or even private export changes.
 # Once the buildroot aha been bootstrapped the patch may be removed but it doesn't hurt to keep it.
 Patch50:          iquote.patch
+# As of nss-3.21 we compile NSS with -Werror.
+# see https://bugzilla.mozilla.org/show_bug.cgi?id=1182667
+# This requires a cleanup of the PEM module as we have it here.
+# TODO: submit a patch to the interim nss-pem upstream project
+# The submission will be very different from this patch as
+# cleanup there is already in progress there.
+Patch51:          pem-compile-with-Werror.patch
 Patch52:          Bug-1001841-disable-sslv2-libssl.patch
 Patch53:          Bug-1001841-disable-sslv2-tests.patch
+Patch54:          sslauth-no-v2.patch
 Patch55:          enable-fips-when-system-is-in-fips-mode.patch
 # rhbz: https://bugzilla.redhat.com/show_bug.cgi?id=1026677
 Patch56:          p-ignore-setpolicy.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=943144
+Patch62: nss-fix-deadlock-squash.patch
+# Two patches from from rhel6.8 that are also needed for rhel-7
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1054373
+Patch74: race.patch
+Patch94: nss-3.16-token-init-race.patch
 Patch99: ssl-server-min-key-sizes.patch
+Patch100: fix-min-library-version-in-SSLVersionRange.patch
 # Add support for sha384 tls cipher suites, dss cipher suites, and
 # server-side dhe key exchange
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=102794
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=923089
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=951455
 Patch101: dhe-sha384-dss-support.patch
-Patch102: prfnonsha256.patch
-Patch103: sha384-client-verify.patch
-# Fix flaws in Patch53 which caused needed tests to be skipped which could hide errors
-Patch104: fix-disable-sslv2-tests.patch
-# Fix Patch52 which caused NULL ciphers failures
-Patch105: fix-disable-sslv2-libssl.patch
-# Enables veriying fix for TLS_RSA_WITH_NULL_... not working in RHEL7
-# Partial set of the required ciphers to be enabled by default
-Patch106: additional-cipher-suites-enabled-by-default.patch
-Patch107: sslinfo-fix-info.patch
-Patch108: fix-min-library-version-in-SSLVersionRange.patch
-Patch109: enable-ecdsa-ciphers-by-default.patch
+# TODO: From upstream review: For the client authentication case, should
+# probably drop our hack of swapping between sha256 and sha384 and plan
+# on implementing the fix we already have a patch for. What is that fix?
+Patch102: client_auth_for_sha384_prf_support.patch
+Patch103: nss-fix-client-auth-init-hashes.patch
+Patch104: nss-map-oid-to-hashalg.patch
+Patch105: nss-remove-bogus-assert.patch
+Patch106: nss-old-pkcs11-num.patch
+Patch107: nss-enable-384-cipher-tests.patch
+Patch108: nss-sni-c-v-fix.patch
+Patch109: nss-fix-signature-and-hash.patch
+Patch110: nss-sslstress-txt-ssl3-lower-value-in-range.patch
+
 # Enable by default two additional ciphers and fix order of two tables 
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=923089
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=951455
-Patch110: reorder-cipher-suites.patch
-# Expand client side CLI options for ocsp stapling and SNI tests
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=923089
-Patch111: ocsp_stapling_sslauth_sni_tests_client_side_fixes.patch
-# TODO: File a bug upstream with and expanded patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1211403
 Patch112: rh1238290.patch
-Patch113: cve-2015-7575-minimal.patch
+# Local: keep as long nss-softokn lacks support
+Patch113: disable-extended-master-secret-with-old-softoken.patch
+# extra tests needed
+Patch114: tests-extra.patch
+Patch115: nss-prevent-abi-issue.patch
+Patch116: nss-tests-prevent-abi-issue.patch
+Patch117: fix-nss-test-filtering.patch
+Patch118: fix-allowed-sig-alg.patch
+Patch119: nss-ssl-ssl3con-delete-duplicates.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -222,31 +246,39 @@ popd
 %patch47 -p0 -b .templates
 %patch49 -p0 -b .skipthem
 %patch50 -p0 -b .iquote
+%patch51 -p1 -b -Werror
 pushd nss
 %patch52 -p1 -b .disableSSL2libssl
 %patch53 -p1 -b .disableSSL2tests
-popd
-%patch55 -p0 -b .852023
-%patch56 -p0 -b .1026677
-%patch99 -p0 -b .min_key_sizes
-pushd nss
+%patch54 -p1 -b .sslauth-no-v2
+%patch55 -p1 -b .852023_enable_fips_when_in_fips_mode
+%patch56 -p1 -b .1026677_ignore_set_policy
+%patch62 -p1 -b .fix_deadlock
+%patch99 -p1 -b .min_key_sizes
+%patch100 -p0 -b .1171318
 %patch101 -p1 -b .dhe_and_sha384
-%patch102 -p1 -b .prfnonsha256
-%patch103 -p1 -b .sha384_client_verify
-popd
-%patch104 -p0 -b .fix_skipping
-%patch105 -p0 -b .null_ciphers
-%patch106 -p0 -b .1245627
-%patch107 -p0 -b .fix_info
-%patch108 -p0 -b .1171318
-%patch109 -p0 -b .enable_ecdsa
-%patch110 -p0 -b .order
-%patch111 -p0 -b .ocsp_sni
-pushd nss
+%patch102 -p1 -b .client_auth_prf
 %patch112 -p1 -b .1238290
-%patch113 -p1 -b .cve-2015-7575
+%patch113 -p1 -b .disable-ems
+%patch114 -p1 -b .extra
+%patch115 -p1 -b .abi_lib
+%patch116 -p1 -b .abi_tests
+%patch117 -p1 -b .test-filtering
+%patch74 -p1 -b .race
 popd
-
+%patch94 -p0 -b .init-token-race
+%patch103 -p0 -b .fix_client_auth_crash
+%patch104 -p0 -b .use_oids
+%patch105 -p0 -b .remove_bogus_assert
+%patch106 -p0 -b .old_pkcs11_num
+%patch107 -p0 -b .enable_384_cipher_tests
+%patch108 -p0 -b .sni_c_v_fix
+%patch109 -p0 -b .fix_signature_and_hash
+%patch110 -p0 -b .no_ssl2
+pushd nss
+%patch118 -p1 -b .allowed-sig-alg
+popd
+%patch119 -p0 -b .delete_duplicates
 
 #########################################################
 # Higher-level libraries and test tools need access to
@@ -263,6 +295,10 @@ done
 # Upstream https://bugzilla.mozilla.org/show_bug.cgi?id=820207
 %{__cp} ./nss/lib/softoken/lowkeyi.h ./nss/cmd/rsaperf
 %{__cp} ./nss/lib/softoken/lowkeyti.h ./nss/cmd/rsaperf
+
+# Before removing util directory we must save verref.h
+# as it will be needed later during the build phase.
+%{__mv} ./nss/lib/util/verref.h ./nss/verref.h
 
 ##### Remove util/freebl/softoken and low level tools
 ######## Remove freebl, softoken and util
@@ -293,8 +329,7 @@ FREEBL_NO_DEPEND=1
 export FREEBL_NO_DEPEND
 
 # Enable compiler optimizations and disable debugging code
-BUILD_OPT=1
-export BUILD_OPT
+export BUILD_OPT=1
 
 # Uncomment to disable optimizations
 #RPM_OPT_FLAGS=`echo $RPM_OPT_FLAGS | sed -e 's/-O2/-O0/g'`
@@ -359,6 +394,13 @@ export NSS_ECC_MORE_THAN_SUITE_B
 export NSS_BLTEST_NOT_AVAILABLE=1
 %{__make} -C ./nss/coreconf
 %{__make} -C ./nss/lib/dbm
+
+# nss/nssinit.c, ssl/sslcon.c, smime/smimeutil.c and ckfw/builtins/binst.c
+# need nss/lib/util/verref.h which  is exported privately,
+# copy the one we saved during prep so it they can find it.
+%{__mkdir_p} ./dist/private/nss
+%{__mv} ./nss/verref.h ./dist/private/nss/verref.h
+
 %{__make} -C ./nss
 unset NSS_BLTEST_NOT_AVAILABLE
 
@@ -444,8 +486,7 @@ export NSS_NO_SSL2=1
 FREEBL_NO_DEPEND=1
 export FREEBL_NO_DEPEND
 
-BUILD_OPT=1
-export BUILD_OPT
+export BUILD_OPT=1
 
 %ifnarch noarch
 %if 0%{__isa_bits} == 64
@@ -456,7 +497,7 @@ export USE_64
 
 export NSS_BLTEST_NOT_AVAILABLE=1
 
-# needed for the fips manging test
+# needed for the fips mangling test
 export SOFTOKEN_LIB_DIR=%{_libdir}
 
 # End -- copied from the build section
@@ -844,6 +885,32 @@ fi
 
 
 %changelog
+* Fri Apr 15 2016 Kai Engert <kaie@redhat.com> - 3.21.0-9
+- Rebuild to require the latest nss-util build and nss-softokn build.
+
+* Mon Apr 11 2016 Kai Engert <kaie@redhat.com> - 3.21.0-8
+- Update the minimum nss-softokn build required at runtime.
+
+* Mon Apr 04 2016 Elio Maldonado <emaldona@redhat.com> - 3.21.0-7
+- Delete duplicates from one table
+
+* Tue Mar 29 2016 Kai Engert <kaie@redhat.com> - 3.21.0-6
+- Fix missing support for sha384/dsa in certificate_request
+
+* Wed Mar 23 2016 Kai Engert <kaie@redhat.com> - 3.21.0-5
+- Fix the SigAlgs sent in certificate_request
+
+* Tue Mar 22 2016 Elio Maldonado <emaldona@redhat.com> - 3.21.0-4
+- Ensure all ssl.sh tests are executed
+- Update sslauth test patch to run additional tests
+
+* Thu Feb 25 2016 Elio Maldonado <emaldona@redhat.com> - 3.21.0-2
+- Fix sha384 support and testing patches
+
+* Mon Feb 22 2016 Elio Maldonado <emaldona@redhat.com> - 3.21.0-1
+- Rebase to NSS-3.21
+- Resolves: Bug 1310581
+
 * Tue Dec 15 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-19
 - Prevent TLS 1.2 Transcript Collision attacks against MD5 in key exchange protocol
 - Resolves: Bug 1289883

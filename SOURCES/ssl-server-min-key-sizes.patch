@@ -1,35 +1,68 @@
-diff -up nss/lib/ssl/ssl3con.c.min_key_sizes nss/lib/ssl/ssl3con.c
---- nss/lib/ssl/ssl3con.c.min_key_sizes	2015-06-08 11:38:41.154472496 -0700
-+++ nss/lib/ssl/ssl3con.c	2015-06-08 11:43:45.538294127 -0700
-@@ -6743,7 +6743,7 @@ ssl3_HandleServerKeyExchange(sslSocket *
+diff --git a/lib/nss/nssoptions.h b/lib/nss/nssoptions.h
+--- a/lib/nss/nssoptions.h
++++ b/lib/nss/nssoptions.h
+@@ -11,11 +11,11 @@
+  * file into NSS proper */
+ 
+ /* The minimum server key sizes accepted by the clients.
+  * Not 1024 to be conservative. */
+ #define SSL_RSA_MIN_MODULUS_BITS 1023
+ /* 1023 to avoid cases where p = 2q+1 for a 512-bit q turns out to be
+  * only 1023 bits and similar.  We don't have good data on whether this
+  * happens because NSS used to count bit lengths incorrectly. */
+-#define SSL_DH_MIN_P_BITS 1023
++#define SSL_DH_MIN_P_BITS 768
+ #define SSL_DSA_MIN_P_BITS 1023
+ 
+diff --git a/lib/ssl/ssl3con.c b/lib/ssl/ssl3con.c
+--- a/lib/ssl/ssl3con.c
++++ b/lib/ssl/ssl3con.c
+@@ -6950,17 +6950,17 @@ ssl3_HandleServerKeyExchange(sslSocket *
  	    goto loser;		/* malformed. */
  	}
+ 
+ 	rv = NSS_OptionGet(NSS_DH_MIN_KEY_SIZE, &minDH);
+ 	if (rv != SECSuccess) {
+             minDH = SSL_DH_MIN_P_BITS;
+ 	}
          dh_p_bits = SECKEY_BigIntegerBitLength(&dh_p);
--        if (dh_p_bits < DH_MIN_P_BITS) {
+-        if (dh_p_bits < minDH) {
 +        if (dh_p_bits < SSL_DH_MIN_P_BITS) {
  	    errCode = SSL_ERROR_WEAK_SERVER_EPHEMERAL_DH_KEY;
  	    goto alert_loser;
  	}
-@@ -10056,9 +10056,12 @@ ssl3_AuthCertificate(sslSocket *ss)
-             /* We aren't checking EC here on the understanding that we only
-              * support curves we like, a decision that might need revisiting. */
-             if (((pubKeyType == rsaKey || pubKeyType == rsaPssKey ||
--                  pubKeyType == rsaOaepKey) && ss->sec.authKeyBits < 1023) ||
--                (pubKeyType == dsaKey && ss->sec.authKeyBits < DSA_MIN_P_BITS) ||
--                (pubKeyType == dhKey && ss->sec.authKeyBits < DH_MIN_P_BITS)) {
-+                  pubKeyType == rsaOaepKey) &&
-+                  ss->sec.authKeyBits < SSL_RSA_MIN_MODULUS_BITS) ||
-+                (pubKeyType == dsaKey &&
-+                 ss->sec.authKeyBits < SSL_DSA_MIN_P_BITS) ||
-+                (pubKeyType == dhKey &&
-+                 ss->sec.authKeyBits < SSL_DH_MIN_P_BITS)) {
-                 PORT_SetError(SSL_ERROR_WEAK_SERVER_CERT_KEY);
-                 (void)SSL3_SendAlert(ss, alert_fatal,
-                                      ss->version >= SSL_LIBRARY_VERSION_TLS_1_0
-diff -up nss/lib/ssl/sslimpl.h.min_key_sizes nss/lib/ssl/sslimpl.h
---- nss/lib/ssl/sslimpl.h.min_key_sizes	2015-06-08 11:39:30.287475197 -0700
-+++ nss/lib/ssl/sslimpl.h	2015-06-08 11:46:14.262275334 -0700
-@@ -153,6 +153,15 @@ typedef enum { SSLAppOpRead = 0,
+     	rv = ssl3_ConsumeHandshakeVariable(ss, &dh_g, 2, &b, &length);
+     	if (rv != SECSuccess) {
+ 	    goto loser;		/* malformed. */
+ 	}
+         /* Abort if dh_g is 0, 1, or obviously too big. */
+diff --git a/lib/ssl/sslimpl.h b/lib/ssl/sslimpl.h
+--- a/lib/ssl/sslimpl.h
++++ b/lib/ssl/sslimpl.h
+@@ -24,16 +24,17 @@
+ #include "nssilock.h"
+ #include "pkcs11t.h"
+ #if defined(XP_UNIX) || defined(XP_BEOS)
+ #include "unistd.h"
+ #endif
+ #include "nssrwlk.h"
+ #include "prthread.h"
+ #include "prclist.h"
++#include "nssoptions.h" /* defines SSL_DH_MIN_P_BITS 768 */
+ 
+ #include "sslt.h" /* for some formerly private types, now public */
+ 
+ /* to make some of these old enums public without namespace pollution,
+ ** it was necessary to prepend ssl_ to the names.
+ ** These #defines preserve compatibility with the old code here in libssl.
+ */
+ typedef SSLKEAType      SSL3KEAType;
+@@ -149,16 +150,24 @@ typedef enum { SSLAppOpRead = 0,
+ #define SSL3_SUITE_B_SUPPORTED_CURVES_MASK 0x3800000
+ 
+ #ifndef BPB
+ #define BPB 8 /* Bits Per Byte */
+ #endif
  
  #define EXPORT_RSA_KEY_LENGTH 64	/* bytes */
  
@@ -39,9 +72,13 @@ diff -up nss/lib/ssl/sslimpl.h.min_key_sizes nss/lib/ssl/sslimpl.h
 +/* 1023 to avoid cases where p = 2q+1 for a 512-bit q turns out to be
 + * only 1023 bits and similar.  We don't have good data on whether this
 + * happens because NSS used to count bit lengths incorrectly. */
-+#define SSL_DH_MIN_P_BITS 768
 +#define SSL_DSA_MIN_P_BITS 1023
 +
  #define INITIAL_DTLS_TIMEOUT_MS   1000  /* Default value from RFC 4347 = 1s*/
  #define MAX_DTLS_TIMEOUT_MS      60000  /* 1 minute */
  #define DTLS_FINISHED_TIMER_MS  120000  /* Time to wait in FINISHED state */
+ 
+ typedef struct sslBufferStr             sslBuffer;
+ typedef struct sslConnectInfoStr        sslConnectInfo;
+ typedef struct sslGatherStr             sslGather;
+ typedef struct sslSecurityInfoStr       sslSecurityInfo;
