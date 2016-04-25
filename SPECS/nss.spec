@@ -590,6 +590,7 @@ else
     fi
   fi
 %endif
+sleep 1
 fi
 echo "test suite completed"
 
@@ -885,6 +886,9 @@ fi
 
 
 %changelog
+* Mon Apr 25 2016 Johnny Hughes <johnny@centos.org> - 3.21.0-9
+- added a sleep1 to solve an issue when rebuilding in mock for aarch64
+
 * Fri Apr 15 2016 Kai Engert <kaie@redhat.com> - 3.21.0-9
 - Rebuild to require the latest nss-util build and nss-softokn build.
 
