@@ -27,7 +27,7 @@
 Summary:          Network Security Services
 Name:             nss
 Version:          3.21.0
-Release:          9%{?dist}
+Release:          17%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -154,7 +154,13 @@ Patch115: nss-prevent-abi-issue.patch
 Patch116: nss-tests-prevent-abi-issue.patch
 Patch117: fix-nss-test-filtering.patch
 Patch118: fix-allowed-sig-alg.patch
-Patch119: nss-ssl-ssl3con-delete-duplicates.patch
+Patch119: nss-ssl-delete-duplicates.patch
+Patch120: fix-reuse-of-session-cache-entry.patch
+Patch121: flexible-certverify.patch
+# https://bugzilla.redhat.com/show_bug.cgi?id=1298692
+Patch122: disable-ems-gtests.patch
+# https://bugzilla.redhat.com/show_bug.cgi?id=1317691
+Patch123: call-restartmodules-in-nssinit.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -277,8 +283,12 @@ popd
 %patch110 -p0 -b .no_ssl2
 pushd nss
 %patch118 -p1 -b .allowed-sig-alg
+%patch119 -p1 -b .delete_duplicates
+%patch120 -p1 -b .session_cache
+%patch121 -p1 -b .flexible_certverify
+%patch122 -p1 -b .disable_ems_gtests
+%patch123 -p1 -b .restartmodules_in_init
 popd
-%patch119 -p0 -b .delete_duplicates
 
 #########################################################
 # Higher-level libraries and test tools need access to
@@ -543,7 +553,7 @@ pushd ./nss/tests/
 
 #  don't need to run all the tests when testing packaging
 #  nss_cycles: standard pkix upgradedb sharedb
-%global nss_tests "libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains"
+%global nss_tests "libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains ssl_gtests"
 #  nss_ssl_tests: crl bypass_normal normal_bypass normal_fips fips_normal iopr
 #  nss_ssl_run: cov auth stress
 #
@@ -572,8 +582,11 @@ TEST_FAILURES=$(grep -c FAILED ./tests_results/security/localhost.1/output.log) 
 if [ ${GREP_EXIT_STATUS:-0} -eq 1 ]; then
   echo "okay: test suite detected no failures"
 else
-# test suite is failing on arm and has for a while let's run the test suite but make it non fatal on arm
-%ifnarch %{arm}
+  %ifarch %{arm}
+    :
+    # do nothing on arm where the test suite is failing and has been
+    # for while, do run the test suite but make it non fatal on arm
+  %else
   if [ ${GREP_EXIT_STATUS:-0} -eq 0 ]; then
     # while a situation in which grep return status is 0 and it doesn't output
     # anything shouldn't happen, set the default to something that is
@@ -723,24 +736,6 @@ else
 fi
 /sbin/ldconfig
 
-%posttrans
-# An earlier version of this package had an incorrect %%postun script (3.14.3-9).
-# (The incorrect %%postun always called "update-alternatives --remove",
-# because it incorrectly assumed that test -f returns false for symbolic links.)
-# The only possible remedy to fix the mistake that "always removes on upgrade"
-# made by the older %%postun script, is to repair it in %%posttrans of the new package.
-# Strategy:
-# %%posttrans is never called when uninstalling.
-# %%posttrans is only called when installing or upgrading a package.
-# Because %%posttrans is the very last action of a package install,
-# %%{_libdir}/libnssckbi.so must exist.
-# If it does not, it's the result of the incorrect removal from a broken %%postun.
-# In this case, we repeat installation of the alternatives link.
-if ! test -e %{_libdir}/libnssckbi.so; then
-  %{_sbindir}/update-alternatives --install %{_libdir}/libnssckbi.so \
-    %{alt_ckbi} %{_libdir}/nss/libnssckbi.so 10
-fi
-
 
 %files
 %defattr(-,root,root)
@@ -885,6 +880,37 @@ fi
 
 
 %changelog
+* Thu Jun 30 2016 Kai Engert <kaie@redhat.com> - 3.21.0-17
+- remove additional false duplicates from sha384 downstream patches
+
+* Tue Jun 28 2016 Kai Engert <kaie@redhat.com> - 3.21.0-16
+- enable ssl_gtests (without extended master secret tests), Bug 1298692
+- call SECMOD_RestartModules in nss_Init, Bug 1317691
+
+* Fri Jun 17 2016 Kai Engert <kaie@redhat.com> - 3.21.0-15
+- escape all percent characters in all changelog comments
+
+* Fri Jun 17 2016 Kai Engert <kaie@redhat.com> - 3.21.0-14
+- Support TLS 1.2 certificate_verify hashes other than PRF,
+  backported fix from NSS 3.25 (upstream bug 1179338).
+
+* Mon May 23 2016 Elio Maldonado <emaldona@redhat.com> - 3.21.0-13
+- Fix reuse of session cache entry
+- Resolves: Bug 1241172 - Certificate verification fails with multiple https urls
+
+* Wed Apr 20 2016 Elio Maldonado <emaldona@redhat.com> - 3.21.0-12
+- Fix a flaw in %%check for nss not building on arm
+- Resolves: Bug 1200856
+
+* Wed Apr 20 2016 Elio Maldonado <emaldona@redhat.com> - 3.21.0-11
+- Cleanup: Remove unnecessary %%posttrans script from nss.spec
+- Resolves: Bug 1174201
+
+* Wed Apr 20 2016 Elio Maldonado <emaldona@redhat.com> - 3.21.0-10
+- Merge fixes from the rhel-7.2 branch
+- Fix a bogus %%changelog entry
+- Resolves: Bug 1297941
+
 * Fri Apr 15 2016 Kai Engert <kaie@redhat.com> - 3.21.0-9
 - Rebuild to require the latest nss-util build and nss-softokn build.
 
@@ -898,22 +924,22 @@ fi
 - Fix missing support for sha384/dsa in certificate_request
 
 * Wed Mar 23 2016 Kai Engert <kaie@redhat.com> - 3.21.0-5
+- Merge fixes from the rhel-7.2 branch
 - Fix the SigAlgs sent in certificate_request
-
-* Tue Mar 22 2016 Elio Maldonado <emaldona@redhat.com> - 3.21.0-4
 - Ensure all ssl.sh tests are executed
 - Update sslauth test patch to run additional tests
 
-* Thu Feb 25 2016 Elio Maldonado <emaldona@redhat.com> - 3.21.0-2
+* Fri Feb 26 2016 Elio Maldonado <emaldona@redhat.com> - 3.21.0-2
 - Fix sha384 support and testing patches
 
-* Mon Feb 22 2016 Elio Maldonado <emaldona@redhat.com> - 3.21.0-1
+* Wed Feb 17 2016 Elio Maldonado <emaldona@redhat.com> - 3.21.0-1
 - Rebase to NSS-3.21
-- Resolves: Bug 1310581
 
 * Tue Dec 15 2015 Elio Maldonado <emaldona@redhat.com> - 3.19.1-19
 - Prevent TLS 1.2 Transcript Collision attacks against MD5 in key exchange protocol
-- Resolves: Bug 1289883
+- Fix a mockbuild reported bad %%if condition when using the __isa_bits macro instead of list of 64-bit architectures
+- Change the test to %%if 0%%{__isa_bits} == 64 as required for building the srpm which is noarch
+- Resolves: Bug 1289884
 
 * Wed Oct 21 2015 Kai Engert <kaie@redhat.com> - 3.19.1-18
 - Rebuild against updated NSPR
@@ -1531,7 +1557,7 @@ fi
 - Move triggerpostun -n nss-sysinit script ahead of the other ones (#639248)
 
 * Tue Oct 05 2010 Elio Maldonado <emaldona@redhat.com> - 3.12.8-4
-- Fix invalid %postun scriptlet (#639248)
+- Fix invalid %%postun scriptlet (#639248)
 
 * Wed Sep 29 2010 Elio Maldonado <emaldona@redhat.com> - 3.12.8-3
 - Replace posttrans sysinit scriptlet with a triggerpostun one (#636787)
