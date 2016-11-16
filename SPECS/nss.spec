@@ -26,8 +26,8 @@
 
 Summary:          Network Security Services
 Name:             nss
-Version:          3.21.0
-Release:          17%{?dist}
+Version:          3.21.3
+Release:          2%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -161,6 +161,8 @@ Patch121: flexible-certverify.patch
 Patch122: disable-ems-gtests.patch
 # https://bugzilla.redhat.com/show_bug.cgi?id=1317691
 Patch123: call-restartmodules-in-nssinit.patch
+# CVE-2016-8635
+Patch124: moz-1314604.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -288,6 +290,7 @@ pushd nss
 %patch121 -p1 -b .flexible_certverify
 %patch122 -p1 -b .disable_ems_gtests
 %patch123 -p1 -b .restartmodules_in_init
+%patch124 -p1 -b .moz-1314604
 popd
 
 #########################################################
@@ -880,6 +883,16 @@ fi
 
 
 %changelog
+* Tue Nov 08 2016 Kai Engert <kaie@redhat.com> - 3.21.3-2
+- Mozilla #1314604 / Red Hat CVE-2016-8635
+
+* Wed Nov 02 2016 Kai Engert <kaie@redhat.com> - 3.21.3-1.1
+- rebuild
+
+* Wed Oct 26 2016 Daiki Ueno <dueno@redhat.com> - 3.21.3-1
+- Rebase to NSS 3.21.3
+- Resolves: #1383887
+
 * Thu Jun 30 2016 Kai Engert <kaie@redhat.com> - 3.21.0-17
 - remove additional false duplicates from sha384 downstream patches
 
