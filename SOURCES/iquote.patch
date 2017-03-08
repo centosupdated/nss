@@ -188,9 +188,9 @@ diff -up ./nss/lib/ssl/Makefile.iquote ./nss/lib/ssl/Makefile
  
  
  #######################################################################
-diff -up ./nss/external_tests/ssl_gtest/Makefile.iquote ./nss/external_tests/ssl_gtest/Makefile
---- ./nss/external_tests/ssl_gtest/Makefile.iquote	2016-02-18 21:51:23.746893964 -0500
-+++ ./nss/external_tests/ssl_gtest/Makefile	2016-02-18 21:52:32.825583479 -0500
+diff -up ./nss/gtests/ssl_gtest/Makefile.iquote ./nss/gtests/ssl_gtest/Makefile
+--- ./nss/gtests/ssl_gtest/Makefile.iquote	2016-02-18 21:51:23.746893964 -0500
++++ ./nss/gtests/ssl_gtest/Makefile	2016-02-18 21:52:32.825583479 -0500
 @@ -37,6 +37,8 @@ include $(CORE_DEPTH)/coreconf/rules.mk
  # (6) Execute "component" rules. (OPTIONAL)                           #
  #######################################################################

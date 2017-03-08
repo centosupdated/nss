@@ -1,6 +1,6 @@
-%global nspr_version 4.11.0
-%global nss_util_version 3.21.0
-%global nss_util_build -2.2
+%global nspr_version 4.13.1
+%global nss_util_version 3.28.2
+%global nss_util_build -1.1
 # adjust to the version that gets submitted for FIPS validation
 %global nss_softokn_fips_version 3.16.2
 %global nss_softokn_version 3.16.2.3
@@ -26,8 +26,8 @@
 
 Summary:          Network Security Services
 Name:             nss
-Version:          3.21.3
-Release:          2%{?dist}
+Version:          3.28.2
+Release:          1.6%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -51,8 +51,11 @@ BuildRequires:    gawk
 BuildRequires:    psmisc
 BuildRequires:    perl
 
-%{!?nss_ckbi_suffix:%define full_nss_version %{version}}
-%{?nss_ckbi_suffix:%define full_nss_version %{version}%{nss_ckbi_suffix}}
+%if %{defined nss_ckbi_suffix}
+%define full_nss_version %{version}%{nss_ckbi_suffix}
+%else
+%define full_nss_version %{version}
+%endif
 
 Source0:          %{name}-%{full_nss_version}.tar.gz
 Source1:          nss.pc.in
@@ -110,7 +113,6 @@ Patch50:          iquote.patch
 Patch51:          pem-compile-with-Werror.patch
 Patch52:          Bug-1001841-disable-sslv2-libssl.patch
 Patch53:          Bug-1001841-disable-sslv2-tests.patch
-Patch54:          sslauth-no-v2.patch
 Patch55:          enable-fips-when-system-is-in-fips-mode.patch
 # rhbz: https://bugzilla.redhat.com/show_bug.cgi?id=1026677
 Patch56:          p-ignore-setpolicy.patch
@@ -122,47 +124,36 @@ Patch74: race.patch
 Patch94: nss-3.16-token-init-race.patch
 Patch99: ssl-server-min-key-sizes.patch
 Patch100: fix-min-library-version-in-SSLVersionRange.patch
-# Add support for sha384 tls cipher suites, dss cipher suites, and
-# server-side dhe key exchange
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=102794
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=923089
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=951455
-Patch101: dhe-sha384-dss-support.patch
-# TODO: From upstream review: For the client authentication case, should
-# probably drop our hack of swapping between sha256 and sha384 and plan
-# on implementing the fix we already have a patch for. What is that fix?
-Patch102: client_auth_for_sha384_prf_support.patch
-Patch103: nss-fix-client-auth-init-hashes.patch
-Patch104: nss-map-oid-to-hashalg.patch
-Patch105: nss-remove-bogus-assert.patch
 Patch106: nss-old-pkcs11-num.patch
-Patch107: nss-enable-384-cipher-tests.patch
 Patch108: nss-sni-c-v-fix.patch
-Patch109: nss-fix-signature-and-hash.patch
-Patch110: nss-sslstress-txt-ssl3-lower-value-in-range.patch
-
-# Enable by default two additional ciphers and fix order of two tables 
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=923089
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=951455
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1211403
-Patch112: rh1238290.patch
 # Local: keep as long nss-softokn lacks support
 Patch113: disable-extended-master-secret-with-old-softoken.patch
-# extra tests needed
-Patch114: tests-extra.patch
 Patch115: nss-prevent-abi-issue.patch
 Patch116: nss-tests-prevent-abi-issue.patch
-Patch117: fix-nss-test-filtering.patch
-Patch118: fix-allowed-sig-alg.patch
-Patch119: nss-ssl-delete-duplicates.patch
-Patch120: fix-reuse-of-session-cache-entry.patch
-Patch121: flexible-certverify.patch
 # https://bugzilla.redhat.com/show_bug.cgi?id=1298692
 Patch122: disable-ems-gtests.patch
-# https://bugzilla.redhat.com/show_bug.cgi?id=1317691
-Patch123: call-restartmodules-in-nssinit.patch
-# CVE-2016-8635
-Patch124: moz-1314604.patch
+Patch123: nss-skip-util-gtest.patch
+# Disable X25519 and ChaCha20, until nss-softokn is rebased
+Patch124: nss-disable-curve25519.patch
+Patch126: nss-reorder-cipher-suites.patch
+Patch127: nss-disable-cipher-suites.patch
+Patch128: nss-enable-cipher-suites.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1320932
+Patch129: moz-1320932.patch
+# Disable RSA-PSS until we get a new nss-softokn (taken from RHEL-6
+# for rhbz#1390161)
+Patch130: disable-pss.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1340103
+Patch131: nss-ecpoint-encoding.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1341054
+Patch132: nss-tstclnt-optspec.patch
+Patch200: nss-disable-curve25519-gtests.patch
+Patch201: nss-disable-curve25519-tests.patch
+Patch202: nss-disable-chacha20-gtests.patch
+Patch203: nss-disable-chacha20-tests.patch
+Patch204: nss-disable-pss-gtests.patch
+Patch205: nss-disable-unsupported-gtests.patch
+Patch206: nss-disable-unsupported-tests.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -245,9 +236,6 @@ low level services.
 %patch3 -p0 -b .transitional
 %patch6 -p0 -b .libpem
 %patch16 -p0 -b .539183
-pushd nss
-%patch18 -p1 -b .646045
-popd
 # link pem against buildroot's freebl, essential when mixing and matching
 %patch25 -p0 -b .systemfreebl
 %patch40 -p0 -b .noocsptest
@@ -258,39 +246,37 @@ popd
 pushd nss
 %patch52 -p1 -b .disableSSL2libssl
 %patch53 -p1 -b .disableSSL2tests
-%patch54 -p1 -b .sslauth-no-v2
 %patch55 -p1 -b .852023_enable_fips_when_in_fips_mode
 %patch56 -p1 -b .1026677_ignore_set_policy
 %patch62 -p1 -b .fix_deadlock
 %patch99 -p1 -b .min_key_sizes
 %patch100 -p0 -b .1171318
-%patch101 -p1 -b .dhe_and_sha384
-%patch102 -p1 -b .client_auth_prf
-%patch112 -p1 -b .1238290
 %patch113 -p1 -b .disable-ems
-%patch114 -p1 -b .extra
 %patch115 -p1 -b .abi_lib
 %patch116 -p1 -b .abi_tests
-%patch117 -p1 -b .test-filtering
 %patch74 -p1 -b .race
 popd
 %patch94 -p0 -b .init-token-race
-%patch103 -p0 -b .fix_client_auth_crash
-%patch104 -p0 -b .use_oids
-%patch105 -p0 -b .remove_bogus_assert
 %patch106 -p0 -b .old_pkcs11_num
-%patch107 -p0 -b .enable_384_cipher_tests
 %patch108 -p0 -b .sni_c_v_fix
-%patch109 -p0 -b .fix_signature_and_hash
-%patch110 -p0 -b .no_ssl2
 pushd nss
-%patch118 -p1 -b .allowed-sig-alg
-%patch119 -p1 -b .delete_duplicates
-%patch120 -p1 -b .session_cache
-%patch121 -p1 -b .flexible_certverify
 %patch122 -p1 -b .disable_ems_gtests
-%patch123 -p1 -b .restartmodules_in_init
-%patch124 -p1 -b .moz-1314604
+%patch123 -p1 -b .skip-util-gtests
+%patch124 -p1 -b .disable-curve25519
+%patch126 -p1 -b .reorder-cipher-suites
+%patch127 -p1 -b .disable-cipher-suites
+%patch128 -p1 -b .enable-cipher-suites
+%patch129 -p1 -b .fix_ssl_sh_typo
+%patch130 -p1 -b .disable_pss
+%patch131 -p1 -b .ecpoint-encoding
+%patch132 -p1 -b .tstclnt-optspec
+%patch200 -p1 -b .disable-curve25519-gtests
+%patch201 -p1 -b .disable-curve25519-tests
+%patch202 -p1 -b .disable-chacha20-gtests
+%patch203 -p1 -b .disable-chacha20-tests
+%patch204 -p1 -b .disable-pss-gtests
+%patch205 -p1 -b .disable-unsupported-gtests
+%patch206 -p1 -b .disable-unsupported-tests
 popd
 
 #########################################################
@@ -335,9 +321,6 @@ popd
 
 export NSS_NO_SSL2=1
 
-NSS_NO_PKCS11_BYPASS=1
-export NSS_NO_PKCS11_BYPASS
-
 FREEBL_NO_DEPEND=1
 export FREEBL_NO_DEPEND
 
@@ -345,11 +328,12 @@ export FREEBL_NO_DEPEND
 export BUILD_OPT=1
 
 # Uncomment to disable optimizations
-#RPM_OPT_FLAGS=`echo $RPM_OPT_FLAGS | sed -e 's/-O2/-O0/g'`
-#export RPM_OPT_FLAGS
+# RPM_OPT_FLAGS=`echo $RPM_OPT_FLAGS | sed -e 's/-O2/-O0/g' -e 's/ -Wp,-D_FORTIFY_SOURCE=2//g'`
+# export RPM_OPT_FLAGS
 
 # Generate symbolic info for debuggers
 XCFLAGS=$RPM_OPT_FLAGS
+
 export XCFLAGS
 
 PKG_CONFIG_ALLOW_SYSTEM_LIBS=1
@@ -387,6 +371,8 @@ export NSS_BUILD_WITHOUT_SOFTOKEN=1
 NSS_USE_SYSTEM_SQLITE=1
 export NSS_USE_SYSTEM_SQLITE
 
+export NSS_ALLOW_SSLKEYLOGFILE=1
+
 %ifnarch noarch
 %if 0%{__isa_bits} == 64
 USE_64=1
@@ -398,12 +384,6 @@ export USE_64
 export IN_TREE_FREEBL_HEADERS_FIRST=1
 
 ##### phase 2: build the rest of nss
-# nss supports pluggable ecc
-NSS_ENABLE_ECC=1
-export NSS_ENABLE_ECC
-NSS_ECC_MORE_THAN_SUITE_B=1
-export NSS_ECC_MORE_THAN_SUITE_B
-
 export NSS_BLTEST_NOT_AVAILABLE=1
 %{__make} -C ./nss/coreconf
 %{__make} -C ./nss/lib/dbm
@@ -556,7 +536,7 @@ pushd ./nss/tests/
 
 #  don't need to run all the tests when testing packaging
 #  nss_cycles: standard pkix upgradedb sharedb
-%global nss_tests "libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains ssl_gtests"
+%global nss_tests "libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains ec gtests ssl_gtests"
 #  nss_ssl_tests: crl bypass_normal normal_bypass normal_fips fips_normal iopr
 #  nss_ssl_run: cov auth stress
 #
@@ -883,6 +863,54 @@ fi
 
 
 %changelog
+* Mon Feb 20 2017 Daiki Ueno <dueno@redhat.com> - 3.28.2-1.6
+- Restore ssl-server-min-key-sizes.patch
+- Disable TLS_ECDHE_{RSA,ECDSA}_WITH_AES_128_CBC_SHA256 by default
+- Enable 4 AES_256_GCM_SHA384 ciphersuites, enabled by the downstream
+  patch in the previous release
+- Fix crash with tstclnt -W
+
+* Fri Feb 17 2017 Daiki Ueno <dueno@redhat.com> - 3.28.2-1.5
+- Always enable gtests for supported features
+- Prevent ABI incompatibilty of SECKEYECPublicKey
+
+* Thu Feb 16 2017 Daiki Ueno <dueno@redhat.com> - 3.28.2-1.4
+- Add patch to fix bash syntax error in tests/ssl.sh
+- Build with support for SSLKEYLOGFILE
+- Disable the use of RSA-PSS with SSL/TLS
+
+* Wed Feb 15 2017 Daiki Ueno <dueno@redhat.com> - 3.28.2-1.3
+- Remove %%nss_cycles setting, which was also mistakenly added
+
+* Wed Feb 15 2017 Daiki Ueno <dueno@redhat.com> - 3.28.2-1.2
+- Reorder cipher suites for compatibility
+- Re-enable BUILD_OPT, mistakenly disabled in the previous build
+
+* Mon Feb 13 2017 Daiki Ueno <dueno@redhat.com> - 3.28.2-1.1
+- Remove mistakenly added R: nss-pem
+
+* Fri Feb 10 2017 Daiki Ueno <dueno@redhat.com> - 3.28.2-1.0
+- Rebase to NSS 3.28.2
+- Remove NSS_ENABLE_ECC and NSS_ECC_MORE_THAN_SUITE_B setting, which
+  is no-op now
+- Enable gtests when requested
+- Remove nss-646045.patch and fix-nss-test-filtering.patch, which are
+  not necessary
+- Remove sslauth-no-v2.patch and
+  nss-sslstress-txt-ssl3-lower-value-in-range.patch, as SSLv2 is
+  already disabled in upstream
+- Remove ssl-server-min-key-sizes.patch, as we decided to support DH
+  key size greater than 1023 bits
+- Remove local patches for SHA384 cipher suites (now supported in
+  upstream): dhe-sha384-dss-support.patch,
+  client_auth_for_sha384_prf_support.patch,
+  nss-fix-client-auth-init-hashes.patch, nss-map-oid-to-hashalg.patch,
+  nss-enable-384-cipher-tests.patch, nss-fix-signature-and-hash.patch,
+  fix-allowed-sig-alg.patch, tests-extra.patch
+- Remove upstreamed patches: rh1238290.patch,
+  fix-reuse-of-session-cache-entry.patch, flexible-certverify.patch,
+  call-restartmodules-in-nssinit.patch
+
 * Tue Nov 08 2016 Kai Engert <kaie@redhat.com> - 3.21.3-2
 - Mozilla #1314604 / Red Hat CVE-2016-8635
 

@@ -1,0 +1,10 @@
+--- nss/tests/ec/ectest.sh.disable-curve25519	2017-01-30 02:06:08.000000000 +0100
++++ nss/tests/ec/ectest.sh	2017-02-17 11:35:24.937392173 +0100
+@@ -46,7 +46,6 @@ ectest_genkeydb_test()
+     return $?
+   fi
+   curves=( \
+-    "curve25519" \
+     "secp256r1" \
+     "secp384r1" \
+     "secp521r1" \

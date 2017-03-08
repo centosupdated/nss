@@ -1,45 +1,30 @@
-diff --git a/lib/pki/tdcache.c b/lib/pki/tdcache.c
---- a/lib/pki/tdcache.c
-+++ b/lib/pki/tdcache.c
-@@ -379,23 +379,29 @@ nssTrustDomain_UnlockCertCache (
- 
- struct token_cert_dtor {
-     NSSToken *token;
-     nssTDCertificateCache *cache;
-     NSSCertificate **certs;
+diff -up nss/lib/pki/tdcache.c.fix_deadlock nss/lib/pki/tdcache.c
+--- nss/lib/pki/tdcache.c.fix_deadlock	2017-01-13 17:10:36.055530248 +0100
++++ nss/lib/pki/tdcache.c	2017-01-13 17:14:04.015338438 +0100
+@@ -374,13 +374,19 @@ struct token_cert_dtor {
      PRUint32 numCerts, arrSize;
  };
  
+-static void
+-remove_token_certs(const void *k, void *v, void *a)
 +static void cert_iter(const void *k, void *v, void *a)
-+{
+ {
 +    nssList *certList = (nssList *)a;
-+    NSSCertificate *c = (NSSCertificate *)k;
+     NSSCertificate *c = (NSSCertificate *)k;
 +    nssList_Add(certList, nssCertificate_AddRef(c));
 +}
 +
- static void 
--remove_token_certs(const void *k, void *v, void *a)
++static void
 +remove_token_certs(NSSCertificate *c, struct token_cert_dtor *dtor) 
- {
--    NSSCertificate *c = (NSSCertificate *)k;
++{
      nssPKIObject *object = &c->object;
 -    struct token_cert_dtor *dtor = a;
      PRUint32 i;
 +
      nssPKIObject_AddRef(object);
      nssPKIObject_Lock(object);
-     for (i=0; i<object->numInstances; i++) {
- 	if (object->instances[i]->token == dtor->token) {
- 	    nssCryptokiObject_Destroy(object->instances[i]);
- 	    object->instances[i] = object->instances[object->numInstances-1];
- 	    object->instances[object->numInstances-1] = NULL;
- 	    object->numInstances--;
-@@ -422,45 +428,83 @@ NSS_IMPLEMENT PRStatus
- nssTrustDomain_RemoveTokenCertsFromCache (
-   NSSTrustDomain *td,
-   NSSToken *token
- )
- {
+     for (i = 0; i < object->numInstances; i++) {
+@@ -416,6 +422,11 @@ nssTrustDomain_RemoveTokenCertsFromCache
      NSSCertificate **certs;
      PRUint32 i, arrSize = 10;
      struct token_cert_dtor dtor;
@@ -50,10 +35,8 @@ diff --git a/lib/pki/tdcache.c b/lib/pki/tdcache.c
 +
      certs = nss_ZNEWARRAY(NULL, NSSCertificate *, arrSize);
      if (!certs) {
- 	return PR_FAILURE;
-     }
-     dtor.cache = td->cache;
-     dtor.token = token;
+         return PR_FAILURE;
+@@ -425,8 +436,33 @@ nssTrustDomain_RemoveTokenCertsFromCache
      dtor.certs = certs;
      dtor.numCerts = 0;
      dtor.arrSize = arrSize;
@@ -63,8 +46,7 @@ diff --git a/lib/pki/tdcache.c b/lib/pki/tdcache.c
 +	goto loser;
 +    }
 +    /* fetch the list of certs in the cache */
-     PZ_Lock(td->cache->lock);
--    nssHash_Iterate(td->cache->issuerAndSN, remove_token_certs, &dtor);
++    PZ_Lock(td->cache->lock);
 +    nssHash_Iterate(td->cache->issuerAndSN, cert_iter, (void *)certList);
 +    PZ_Unlock(td->cache->lock);
 +
@@ -84,24 +66,22 @@ diff --git a/lib/pki/tdcache.c b/lib/pki/tdcache.c
 +    certList = NULL;
 +
 +    /* now remove theose certs attached to this token */
-+    PZ_Lock(td->cache->lock);
-     for (i=0; i<dtor.numCerts; i++) {
- 	if (dtor.certs[i]->object.numInstances == 0) {
- 	    nssTrustDomain_RemoveCertFromCacheLOCKED(td, dtor.certs[i]);
- 	    dtor.certs[i] = NULL;  /* skip this cert in the second for loop */
- 	} else {
- 	    /* make sure it doesn't disappear on us before we finish */
- 	    nssCertificate_AddRef(dtor.certs[i]);
- 	}
+     PZ_Lock(td->cache->lock);
+-    nssHash_Iterate(td->cache->issuerAndSN, remove_token_certs, &dtor);
+     for (i = 0; i < dtor.numCerts; i++) {
+         if (dtor.certs[i]->object.numInstances == 0) {
+             nssTrustDomain_RemoveCertFromCacheLOCKED(td, dtor.certs[i]);
+@@ -437,14 +473,22 @@ nssTrustDomain_RemoveTokenCertsFromCache
+         }
      }
      PZ_Unlock(td->cache->lock);
 +
 +    /* clean up */
-     for (i=0; i<dtor.numCerts; i++) {
- 	if (dtor.certs[i]) {
- 	    STAN_ForceCERTCertificateUpdate(dtor.certs[i]);
- 	    nssCertificate_Destroy(dtor.certs[i]);
- 	}
+     for (i = 0; i < dtor.numCerts; i++) {
+         if (dtor.certs[i]) {
+             STAN_ForceCERTCertificateUpdate(dtor.certs[i]);
+             nssCertificate_Destroy(dtor.certs[i]);
+         }
      }
 +
 +    nspr_rv = PR_SUCCESS;
@@ -115,21 +95,12 @@ diff --git a/lib/pki/tdcache.c b/lib/pki/tdcache.c
  }
  
  NSS_IMPLEMENT PRStatus
- nssTrustDomain_UpdateCachedTokenCerts (
-   NSSTrustDomain *td,
-   NSSToken *token
- )
- {
-@@ -1073,23 +1117,16 @@ nssTrustDomain_GetCertByDERFromCache (
- #endif
-     rvCert = nssTrustDomain_GetCertForIssuerAndSNFromCache(td, 
-                                                            &issuer, &serial);
-     PORT_Free(issuer.data);
-     PORT_Free(serial.data);
+@@ -1058,14 +1102,6 @@ nssTrustDomain_GetCertByDERFromCache(
      return rvCert;
  }
  
--static void cert_iter(const void *k, void *v, void *a)
+-static void
+-cert_iter(const void *k, void *v, void *a)
 -{
 -    nssList *certList = (nssList *)a;
 -    NSSCertificate *c = (NSSCertificate *)k;
@@ -137,10 +108,5 @@ diff --git a/lib/pki/tdcache.c b/lib/pki/tdcache.c
 -}
 -
  NSS_EXTERN NSSCertificate **
- nssTrustDomain_GetCertsFromCache (
-   NSSTrustDomain *td,
-   nssList *certListOpt
- )
- {
-     NSSCertificate **rvArray = NULL;
-     nssList *certList;
+ nssTrustDomain_GetCertsFromCache(
+     NSSTrustDomain *td,
