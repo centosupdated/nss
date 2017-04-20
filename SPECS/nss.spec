@@ -26,8 +26,8 @@
 
 Summary:          Network Security Services
 Name:             nss
-Version:          3.28.2
-Release:          1.6%{?dist}
+Version:          3.28.4
+Release:          1.0%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -143,8 +143,6 @@ Patch129: moz-1320932.patch
 # Disable RSA-PSS until we get a new nss-softokn (taken from RHEL-6
 # for rhbz#1390161)
 Patch130: disable-pss.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1340103
-Patch131: nss-ecpoint-encoding.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1341054
 Patch132: nss-tstclnt-optspec.patch
 Patch200: nss-disable-curve25519-gtests.patch
@@ -268,7 +266,6 @@ pushd nss
 %patch128 -p1 -b .enable-cipher-suites
 %patch129 -p1 -b .fix_ssl_sh_typo
 %patch130 -p1 -b .disable_pss
-%patch131 -p1 -b .ecpoint-encoding
 %patch132 -p1 -b .tstclnt-optspec
 %patch200 -p1 -b .disable-curve25519-gtests
 %patch201 -p1 -b .disable-curve25519-tests
@@ -863,6 +860,9 @@ fi
 
 
 %changelog
+* Fri Apr  7 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-1.0
+- Rebase to NSS 3.28.4
+
 * Mon Feb 20 2017 Daiki Ueno <dueno@redhat.com> - 3.28.2-1.6
 - Restore ssl-server-min-key-sizes.patch
 - Disable TLS_ECDHE_{RSA,ECDSA}_WITH_AES_128_CBC_SHA256 by default
