@@ -27,7 +27,7 @@
 Summary:          Network Security Services
 Name:             nss
 Version:          3.28.4
-Release:          1.0%{?dist}
+Release:          1.2%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -145,6 +145,9 @@ Patch129: moz-1320932.patch
 Patch130: disable-pss.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1341054
 Patch132: nss-tstclnt-optspec.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1328122
+Patch133: nss-ssl3gthr.patch
+Patch134: nss-ca-2.14.patch
 Patch200: nss-disable-curve25519-gtests.patch
 Patch201: nss-disable-curve25519-tests.patch
 Patch202: nss-disable-chacha20-gtests.patch
@@ -267,6 +270,8 @@ pushd nss
 %patch129 -p1 -b .fix_ssl_sh_typo
 %patch130 -p1 -b .disable_pss
 %patch132 -p1 -b .tstclnt-optspec
+%patch133 -p1 -b .ssl3gthr
+%patch134 -p1 -b .ca-2.14.patch
 %patch200 -p1 -b .disable-curve25519-gtests
 %patch201 -p1 -b .disable-curve25519-tests
 %patch202 -p1 -b .disable-chacha20-gtests
@@ -860,6 +865,12 @@ fi
 
 
 %changelog
+* Tue May 16 2017 Kai Engert <kaie@redhat.com> - 3.28.4-1.2
+- Include CKBI 2.14 and updated CA constraints from NSS 3.28.5
+
+* Mon May 15 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-1.1
+- Fix zero-length record treatment in SSL3_GatherData
+
 * Fri Apr  7 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-1.0
 - Rebase to NSS 3.28.4
 
