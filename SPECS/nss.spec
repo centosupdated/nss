@@ -27,7 +27,7 @@
 Summary:          Network Security Services
 Name:             nss
 Version:          3.28.4
-Release:          8%{?dist}
+Release:          11%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -92,7 +92,6 @@ Source32:         nss-rhel7.config
 Patch2:           add-relro-linker-option.patch
 Patch3:           renegotiate-transitional.patch
 Patch16:          nss-539183.patch
-Patch18:          nss-646045.patch
 # TODO: Remove this patch when the ocsp test are fixed
 Patch40:          nss-3.14.0.0-disble-ocsp-test.patch
 # Fedora / RHEL-only patch, the templates directory was originally introduced to support mod_revocator
@@ -151,6 +150,9 @@ Patch138: nss-pk12util.patch
 Patch139: nss-disable-pss-gtests.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1328122
 Patch140: nss-ssl3gthr.patch
+# Work around for yum
+# https://bugzilla.redhat.com/show_bug.cgi?id=1469526
+Patch141: nss-sysinit-getenv.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -263,6 +265,7 @@ pushd nss
 %patch138 -p1 -b .pk12util
 %patch139 -p1 -b .disable-pss-gtests
 %patch140 -p1 -b .ssl3gthr
+%patch141 -p1 -b .sysinit-getenv
 popd
 
 #########################################################
@@ -853,6 +856,16 @@ fi
 
 
 %changelog
+* Fri Jul 14 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-11
+- Rebuild to get correct release suffix (.el7 -> .el7_4)
+
+* Thu Jul 13 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-10
+- Work around yum crash due to new NSPR symbol being used in nss-sysinit,
+  patch by Kai Engert
+
+* Fri Jun  2 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-9
+- Fix typo in nss-sni-c-v-fix.patch
+
 * Fri May  5 2017 Kai Engert <kaie@redhat.com> - 3.28.4-8
 - Include CKBI 2.14 and updated CA constraints from NSS 3.28.5
 
