@@ -1,13 +1,13 @@
 %global nspr_version 4.13.1
-%global nss_util_version 3.28.2
-%global nss_util_build -1.1
+%global nss_util_version 3.28.4
+%global nss_util_build -2
 # adjust to the version that gets submitted for FIPS validation
 %global nss_softokn_fips_version 3.16.2
-%global nss_softokn_version 3.16.2.3
+%global nss_softokn_version 3.28.3
 # Attention: Separate softokn versions for build and runtime.
-%global runtime_required_softokn_build_version -14.2
+%global runtime_required_softokn_build_version -4
 # Building NSS doesn't require the softokn -13 build.
-%global build_required_softokn_build_version -13
+%global build_required_softokn_build_version -4
 
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global allTools "certutil cmsutil crlutil derdump modutil pk12util pp signtool signver ssltap vfychain vfyserv"
@@ -27,7 +27,7 @@
 Summary:          Network Security Services
 Name:             nss
 Version:          3.28.4
-Release:          1.2%{?dist}
+Release:          8%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -51,6 +51,12 @@ BuildRequires:    gawk
 BuildRequires:    psmisc
 BuildRequires:    perl
 
+# nss-pem used to be bundled with the nss package on Fedora -- make sure that
+# programs relying on that continue to work until they are fixed to require
+# nss-pem instead.  Once all of them are fixed, the following line can be
+# removed.  See https://bugzilla.redhat.com/1346806 for details.
+Requires:         nss-pem%{?_isa}
+
 %if %{defined nss_ckbi_suffix}
 %define full_nss_version %{version}%{nss_ckbi_suffix}
 %else
@@ -68,7 +74,6 @@ Source7:          blank-key4.db
 Source8:          system-pkcs11.txt
 Source9:          setup-nsssysinit.sh
 Source10:         PayPalEE.cert
-Source12:         %{name}-pem-20140125.tar.bz2
 Source17:         TestCA.ca.cert
 Source18:         TestUser50.cert
 Source19:         TestUser51.cert
@@ -82,15 +87,12 @@ Source26:         key4.db.xml
 Source27:         secmod.db.xml
 Source30:         PayPalRootCA.cert
 Source31:         PayPalICA.cert
+Source32:         nss-rhel7.config
 
 Patch2:           add-relro-linker-option.patch
 Patch3:           renegotiate-transitional.patch
-Patch6:           nss-enable-pem.patch
 Patch16:          nss-539183.patch
 Patch18:          nss-646045.patch
-# must statically link pem against the freebl in the buildroot
-# Needed only when sources on tree have new APIS
-Patch25:          nsspem-use-system-freebl.patch
 # TODO: Remove this patch when the ocsp test are fixed
 Patch40:          nss-3.14.0.0-disble-ocsp-test.patch
 # Fedora / RHEL-only patch, the templates directory was originally introduced to support mod_revocator
@@ -104,13 +106,6 @@ Patch49:          nss-skip-bltest-and-fipstest.patch
 # headers are older. Such is the case when starting an update with API changes or even private export changes.
 # Once the buildroot aha been bootstrapped the patch may be removed but it doesn't hurt to keep it.
 Patch50:          iquote.patch
-# As of nss-3.21 we compile NSS with -Werror.
-# see https://bugzilla.mozilla.org/show_bug.cgi?id=1182667
-# This requires a cleanup of the PEM module as we have it here.
-# TODO: submit a patch to the interim nss-pem upstream project
-# The submission will be very different from this patch as
-# cleanup there is already in progress there.
-Patch51:          pem-compile-with-Werror.patch
 Patch52:          Bug-1001841-disable-sslv2-libssl.patch
 Patch53:          Bug-1001841-disable-sslv2-tests.patch
 Patch55:          enable-fips-when-system-is-in-fips-mode.patch
@@ -122,39 +117,40 @@ Patch62: nss-fix-deadlock-squash.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1054373
 Patch74: race.patch
 Patch94: nss-3.16-token-init-race.patch
-Patch99: ssl-server-min-key-sizes.patch
 Patch100: fix-min-library-version-in-SSLVersionRange.patch
-Patch106: nss-old-pkcs11-num.patch
 Patch108: nss-sni-c-v-fix.patch
-# Local: keep as long nss-softokn lacks support
-Patch113: disable-extended-master-secret-with-old-softoken.patch
-Patch115: nss-prevent-abi-issue.patch
-Patch116: nss-tests-prevent-abi-issue.patch
-# https://bugzilla.redhat.com/show_bug.cgi?id=1298692
-Patch122: disable-ems-gtests.patch
 Patch123: nss-skip-util-gtest.patch
-# Disable X25519 and ChaCha20, until nss-softokn is rebased
-Patch124: nss-disable-curve25519.patch
 Patch126: nss-reorder-cipher-suites.patch
 Patch127: nss-disable-cipher-suites.patch
 Patch128: nss-enable-cipher-suites.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1320932
 Patch129: moz-1320932.patch
-# Disable RSA-PSS until we get a new nss-softokn (taken from RHEL-6
-# for rhbz#1390161)
+# Disable RSA-PSS until the feature is complete
 Patch130: disable-pss.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1341054
 Patch132: nss-tstclnt-optspec.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1334976
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1336487
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1345083
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1350859
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1349705
+Patch133: nss-1334976-1336487-1345083-ca-2.14.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=956866
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1360207
+Patch134: nss-alert-handler.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1279520
+Patch135: nss-check-policy-file.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1345106
+Patch136: nss-tools-sha256-default.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1297397
+Patch137: nss-is-token-present-race.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1268143
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1268141
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1353724
+Patch138: nss-pk12util.patch
+Patch139: nss-disable-pss-gtests.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1328122
-Patch133: nss-ssl3gthr.patch
-Patch134: nss-ca-2.14.patch
-Patch200: nss-disable-curve25519-gtests.patch
-Patch201: nss-disable-curve25519-tests.patch
-Patch202: nss-disable-chacha20-gtests.patch
-Patch203: nss-disable-chacha20-tests.patch
-Patch204: nss-disable-pss-gtests.patch
-Patch205: nss-disable-unsupported-gtests.patch
-Patch206: nss-disable-unsupported-tests.patch
+Patch140: nss-ssl3gthr.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -231,54 +227,42 @@ low level services.
 %{__cp} %{SOURCE19} -f ./nss/tests/libpkix/certs
 %{__cp} %{SOURCE30} -f ./nss/tests/libpkix/certs
 %{__cp} %{SOURCE31} -f ./nss/tests/libpkix/certs
-%setup -q -T -D -n %{name}-%{version} -a 12
+%setup -q -T -D -n %{name}-%{version}
 
 %patch2 -p0 -b .relro
 %patch3 -p0 -b .transitional
-%patch6 -p0 -b .libpem
 %patch16 -p0 -b .539183
-# link pem against buildroot's freebl, essential when mixing and matching
-%patch25 -p0 -b .systemfreebl
 %patch40 -p0 -b .noocsptest
 %patch47 -p0 -b .templates
 %patch49 -p0 -b .skipthem
 %patch50 -p0 -b .iquote
-%patch51 -p1 -b -Werror
 pushd nss
 %patch52 -p1 -b .disableSSL2libssl
 %patch53 -p1 -b .disableSSL2tests
 %patch55 -p1 -b .852023_enable_fips_when_in_fips_mode
 %patch56 -p1 -b .1026677_ignore_set_policy
 %patch62 -p1 -b .fix_deadlock
-%patch99 -p1 -b .min_key_sizes
 %patch100 -p0 -b .1171318
-%patch113 -p1 -b .disable-ems
-%patch115 -p1 -b .abi_lib
-%patch116 -p1 -b .abi_tests
 %patch74 -p1 -b .race
 popd
 %patch94 -p0 -b .init-token-race
-%patch106 -p0 -b .old_pkcs11_num
 %patch108 -p0 -b .sni_c_v_fix
 pushd nss
-%patch122 -p1 -b .disable_ems_gtests
 %patch123 -p1 -b .skip-util-gtests
-%patch124 -p1 -b .disable-curve25519
 %patch126 -p1 -b .reorder-cipher-suites
 %patch127 -p1 -b .disable-cipher-suites
 %patch128 -p1 -b .enable-cipher-suites
 %patch129 -p1 -b .fix_ssl_sh_typo
 %patch130 -p1 -b .disable_pss
 %patch132 -p1 -b .tstclnt-optspec
-%patch133 -p1 -b .ssl3gthr
-%patch134 -p1 -b .ca-2.14.patch
-%patch200 -p1 -b .disable-curve25519-gtests
-%patch201 -p1 -b .disable-curve25519-tests
-%patch202 -p1 -b .disable-chacha20-gtests
-%patch203 -p1 -b .disable-chacha20-tests
-%patch204 -p1 -b .disable-pss-gtests
-%patch205 -p1 -b .disable-unsupported-gtests
-%patch206 -p1 -b .disable-unsupported-tests
+%patch133 -p1 -b .mozilla-ca-policy-plus-ca-2.14
+%patch134 -p1 -b .alert-handler
+%patch135 -p1 -b .check_policy_file
+%patch136 -p1 -b .tools-sha256-default
+%patch137 -p1 -b .is-token-present-race
+%patch138 -p1 -b .pk12util
+%patch139 -p1 -b .disable-pss-gtests
+%patch140 -p1 -b .ssl3gthr
 popd
 
 #########################################################
@@ -286,11 +270,6 @@ popd
 # module-private headers from util, freebl, and softoken
 # until fixed upstream we must copy some headers locally
 #########################################################
-
-pemNeedsFromSoftoken="lowkeyi lowkeyti softoken softoknt"
-for file in ${pemNeedsFromSoftoken}; do
-    %{__cp} ./nss/lib/softoken/${file}.h ./nss/lib/ckfw/pem/
-done
 
 # Copying these header until the upstream bug is accepted
 # Upstream https://bugzilla.mozilla.org/show_bug.cgi?id=820207
@@ -389,6 +368,12 @@ export IN_TREE_FREEBL_HEADERS_FIRST=1
 export NSS_BLTEST_NOT_AVAILABLE=1
 %{__make} -C ./nss/coreconf
 %{__make} -C ./nss/lib/dbm
+
+# Set the policy file location
+# if set NSS will always check for the policy file and load if it exists
+export POLICY_FILE="nss-rhel7.config"
+# location of the policy file
+export POLICY_PATH="/etc/pki/nss-legacy"
 
 # nss/nssinit.c, ssl/sslcon.c, smime/smimeutil.c and ckfw/builtins/binst.c
 # need nss/lib/util/verref.h which  is exported privately,
@@ -611,7 +596,7 @@ touch $RPM_BUILD_ROOT%{_libdir}/libnssckbi.so
 %{__install} -p -m 755 dist/*.OBJ/lib/libnssckbi.so $RPM_BUILD_ROOT/%{_libdir}/nss/libnssckbi.so
 
 # Copy the binary libraries we want
-for file in libnss3.so libnsspem.so libnsssysinit.so libsmime3.so libssl3.so
+for file in libnss3.so libnsssysinit.so libsmime3.so libssl3.so
 do
   %{__install} -p -m 755 dist/*.OBJ/lib/$file $RPM_BUILD_ROOT/%{_libdir}
 done
@@ -683,6 +668,9 @@ for f in cert8.db cert9.db key3.db key4.db secmod.db; do
    install -c -m 644 ${f}.5 $RPM_BUILD_ROOT%{_mandir}/man5/${f}.5
 done
 
+%{__mkdir_p} $RPM_BUILD_ROOT%{_sysconfdir}/pki/nss-legacy
+%{__install} -p -m 644 %{SOURCE32} $RPM_BUILD_ROOT%{_sysconfdir}/pki/nss-legacy/nss-rhel7.config
+
 %clean
 %{__rm} -rf $RPM_BUILD_ROOT
 
@@ -729,7 +717,6 @@ fi
 %{_libdir}/libsmime3.so
 %ghost %{_libdir}/libnssckbi.so
 %{_libdir}/nss/libnssckbi.so
-%{_libdir}/libnsspem.so
 %dir %{_sysconfdir}/pki/nssdb
 %config(noreplace) %verify(not md5 size mtime) %{_sysconfdir}/pki/nssdb/cert8.db
 %config(noreplace) %verify(not md5 size mtime) %{_sysconfdir}/pki/nssdb/key3.db
@@ -743,6 +730,8 @@ fi
 %attr(0644,root,root) %doc /usr/share/man/man5/cert9.db.5.gz
 %attr(0644,root,root) %doc /usr/share/man/man5/key4.db.5.gz
 %attr(0644,root,root) %doc /usr/share/man/man5/pkcs11.txt.5.gz
+%dir %{_sysconfdir}/pki/nss-legacy
+%config(noreplace) %{_sysconfdir}/pki/nss-legacy/nss-rhel7.config
 
 %files sysinit
 %defattr(-,root,root)
@@ -820,7 +809,6 @@ fi
 %{_includedir}/nss3/keythi.h
 %{_includedir}/nss3/nss.h
 %{_includedir}/nss3/nssckbi.h
-%{_includedir}/nss3/nsspem.h
 %{_includedir}/nss3/ocsp.h
 %{_includedir}/nss3/ocspt.h
 %{_includedir}/nss3/p12.h
@@ -865,37 +853,66 @@ fi
 
 
 %changelog
-* Tue May 16 2017 Kai Engert <kaie@redhat.com> - 3.28.4-1.2
+* Fri May  5 2017 Kai Engert <kaie@redhat.com> - 3.28.4-8
 - Include CKBI 2.14 and updated CA constraints from NSS 3.28.5
 
-* Mon May 15 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-1.1
-- Fix zero-length record treatment in SSL3_GatherData
+* Fri May  5 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-7
+- Update nss-pk12util.patch to include fix from mozbz#1353724.
 
-* Fri Apr  7 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-1.0
+* Wed May  3 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-6
+- Update nss-alert-handler.patch with the upstream fix from mozbz#1360207.
+
+* Fri Apr 28 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-5
+- Fix zero-length record treatment for stream ciphers and SSLv2
+
+* Thu Apr 27 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-4
+- Correctly set policy file location when building
+
+* Wed Apr 26 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-3
+- Reorder ChaCha20-Poly1305 cipher suites, as suggested in:
+  https://bugzilla.redhat.com/show_bug.cgi?id=1373158#c9
+
+* Thu Apr 20 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-2
 - Rebase to NSS 3.28.4
+- Update nss-pk12util.patch with backport of mozbz#1353325
 
-* Mon Feb 20 2017 Daiki Ueno <dueno@redhat.com> - 3.28.2-1.6
-- Restore ssl-server-min-key-sizes.patch
+* Thu Mar 16 2017 Daiki Ueno <dueno@redhat.com> - 3.28.3-5
+- Switch default hash algorithm used by tools from SHA-1 to SHA-256
+- Avoid race condition in nssSlot_IsTokenPresent()
+- Enable SHA-2 and AES in pk12util
+- Disable RSA-PSS for now
+
+* Fri Mar 10 2017 Daiki Ueno <dueno@redhat.com> - 3.28.3-4
+- Utilize CKA_NSS_MOZILLA_CA_POLICY attribute, patch by Kai Engert
+- Backport changes adding SSL alert callbacks from upstream
+- Add nss-check-policy-file.patch from Fedora
+- Install policy config in /etc/pki/nss-legacy/nss-rhel7.config
+
+* Mon Mar  6 2017 Daiki Ueno <dueno@redhat.com> - 3.28.3-3
+- Make sure 32bit nss-pem always be installed with 32bit nss in
+  multlib environment, patch by Kamil Dudka
+- Enable new algorithms supported by the new nss-softokn
+
+* Mon Mar  6 2017 Daiki Ueno <dueno@redhat.com> - 3.28.3-2
+- Rebase to NSS 3.28.3
+- Bump required version of nss-softokn
+
+* Wed Feb 15 2017 Daiki Ueno <dueno@redhat.com> - 3.28.2-3
+- Remove %%nss_cycles setting, which was also mistakenly added
+- Re-enable BUILD_OPT, mistakenly disabled in the previous build
+- Prevent ABI incompatibilty of SECKEYECPublicKey
 - Disable TLS_ECDHE_{RSA,ECDSA}_WITH_AES_128_CBC_SHA256 by default
 - Enable 4 AES_256_GCM_SHA384 ciphersuites, enabled by the downstream
   patch in the previous release
 - Fix crash with tstclnt -W
-
-* Fri Feb 17 2017 Daiki Ueno <dueno@redhat.com> - 3.28.2-1.5
 - Always enable gtests for supported features
-- Prevent ABI incompatibilty of SECKEYECPublicKey
-
-* Thu Feb 16 2017 Daiki Ueno <dueno@redhat.com> - 3.28.2-1.4
 - Add patch to fix bash syntax error in tests/ssl.sh
 - Build with support for SSLKEYLOGFILE
 - Disable the use of RSA-PSS with SSL/TLS
 
-* Wed Feb 15 2017 Daiki Ueno <dueno@redhat.com> - 3.28.2-1.3
-- Remove %%nss_cycles setting, which was also mistakenly added
-
-* Wed Feb 15 2017 Daiki Ueno <dueno@redhat.com> - 3.28.2-1.2
-- Reorder cipher suites for compatibility
-- Re-enable BUILD_OPT, mistakenly disabled in the previous build
+* Tue Feb 14 2017 Daiki Ueno <dueno@redhat.com> - 3.28.2-2
+- Decouple nss-pem from the nss package
+- Resolves: #1316546
 
 * Mon Feb 13 2017 Daiki Ueno <dueno@redhat.com> - 3.28.2-1.1
 - Remove mistakenly added R: nss-pem
@@ -921,12 +938,6 @@ fi
 - Remove upstreamed patches: rh1238290.patch,
   fix-reuse-of-session-cache-entry.patch, flexible-certverify.patch,
   call-restartmodules-in-nssinit.patch
-
-* Tue Nov 08 2016 Kai Engert <kaie@redhat.com> - 3.21.3-2
-- Mozilla #1314604 / Red Hat CVE-2016-8635
-
-* Wed Nov 02 2016 Kai Engert <kaie@redhat.com> - 3.21.3-1.1
-- rebuild
 
 * Wed Oct 26 2016 Daiki Ueno <dueno@redhat.com> - 3.21.3-1
 - Rebase to NSS 3.21.3

@@ -1,7 +1,7 @@
-diff -up nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable_pss nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc
---- nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable_pss	2017-02-17 11:45:24.866780893 +0100
-+++ nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc	2017-02-17 11:47:16.774439092 +0100
-@@ -58,7 +58,7 @@ TEST_P(TlsConnectGeneric, ConnectEcdheP3
+diff -up nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable-pss-gtests nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc
+--- nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable-pss-gtests	2017-02-17 14:20:06.000000000 +0100
++++ nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc	2017-03-24 17:45:58.439916101 +0100
+@@ -69,7 +69,7 @@ TEST_P(TlsConnectGeneric, ConnectEcdheP3
    server_->ConfigNamedGroups(groups);
    Connect();
    CheckKeys(ssl_kea_ecdh, ssl_grp_ec_secp384r1, ssl_auth_rsa_sign,
@@ -10,7 +10,7 @@ diff -up nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable_pss nss/gtests/ssl_gt
  }
  
  // This causes a HelloRetryRequest in TLS 1.3.  Earlier versions don't care.
-@@ -71,7 +71,7 @@ TEST_P(TlsConnectGeneric, ConnectEcdheP3
+@@ -82,7 +82,7 @@ TEST_P(TlsConnectGeneric, ConnectEcdheP3
    server_->ConfigNamedGroups(groups);
    Connect();
    CheckKeys(ssl_kea_ecdh, ssl_grp_ec_secp384r1, ssl_auth_rsa_sign,
@@ -19,7 +19,7 @@ diff -up nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable_pss nss/gtests/ssl_gt
    EXPECT_EQ(version_ == SSL_LIBRARY_VERSION_TLS_1_3,
              hrr_capture->buffer().len() != 0);
  }
-@@ -101,7 +101,7 @@ TEST_P(TlsKeyExchangeTest, P384Priority)
+@@ -112,7 +112,7 @@ TEST_P(TlsKeyExchangeTest, P384Priority)
    Connect();
  
    CheckKeys(ssl_kea_ecdh, ssl_grp_ec_secp384r1, ssl_auth_rsa_sign,
@@ -28,7 +28,7 @@ diff -up nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable_pss nss/gtests/ssl_gt
  
    std::vector<SSLNamedGroup> shares = {ssl_grp_ec_secp384r1};
    CheckKEXDetails(groups, shares);
-@@ -118,7 +118,7 @@ TEST_P(TlsKeyExchangeTest, DuplicateGrou
+@@ -129,7 +129,7 @@ TEST_P(TlsKeyExchangeTest, DuplicateGrou
    Connect();
  
    CheckKeys(ssl_kea_ecdh, ssl_grp_ec_secp384r1, ssl_auth_rsa_sign,
@@ -37,7 +37,7 @@ diff -up nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable_pss nss/gtests/ssl_gt
  
    std::vector<SSLNamedGroup> shares = {ssl_grp_ec_secp384r1};
    std::vector<SSLNamedGroup> expectedGroups = {ssl_grp_ec_secp384r1,
-@@ -136,7 +136,7 @@ TEST_P(TlsKeyExchangeTest, P384PriorityD
+@@ -147,7 +147,7 @@ TEST_P(TlsKeyExchangeTest, P384PriorityD
    Connect();
  
    CheckKeys(ssl_kea_ecdh, ssl_grp_ec_secp384r1, ssl_auth_rsa_sign,
@@ -46,7 +46,7 @@ diff -up nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable_pss nss/gtests/ssl_gt
  
    if (version_ >= SSL_LIBRARY_VERSION_TLS_1_3) {
      std::vector<SSLNamedGroup> shares = {ssl_grp_ec_secp384r1};
-@@ -161,7 +161,7 @@ TEST_P(TlsConnectGenericPre13, P384Prior
+@@ -172,7 +172,7 @@ TEST_P(TlsConnectGenericPre13, P384Prior
    Connect();
  
    CheckKeys(ssl_kea_ecdh, ssl_grp_ec_secp384r1, ssl_auth_rsa_sign,
@@ -55,7 +55,7 @@ diff -up nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable_pss nss/gtests/ssl_gt
  }
  
  TEST_P(TlsConnectGenericPre13, P384PriorityFromModelSocket) {
-@@ -177,7 +177,7 @@ TEST_P(TlsConnectGenericPre13, P384Prior
+@@ -188,7 +188,7 @@ TEST_P(TlsConnectGenericPre13, P384Prior
    Connect();
  
    CheckKeys(ssl_kea_ecdh, ssl_grp_ec_secp384r1, ssl_auth_rsa_sign,
@@ -64,7 +64,7 @@ diff -up nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable_pss nss/gtests/ssl_gt
  }
  
  class TlsKeyExchangeGroupCapture : public TlsHandshakeFilter {
-@@ -265,7 +265,7 @@ TEST_P(TlsConnectStreamPre13, Configured
+@@ -276,7 +276,7 @@ TEST_P(TlsConnectStreamPre13, Configured
    Connect();
  
    CheckKeys(ssl_kea_ecdh, ssl_grp_ec_secp256r1, ssl_auth_rsa_sign,
@@ -73,7 +73,7 @@ diff -up nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable_pss nss/gtests/ssl_gt
    CheckConnected();
  
    // The renegotiation has to use the same preferences as the original session.
-@@ -273,7 +273,7 @@ TEST_P(TlsConnectStreamPre13, Configured
+@@ -284,7 +284,7 @@ TEST_P(TlsConnectStreamPre13, Configured
    client_->StartRenegotiate();
    Handshake();
    CheckKeys(ssl_kea_ecdh, ssl_grp_ec_secp256r1, ssl_auth_rsa_sign,
@@ -81,8 +81,8 @@ diff -up nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable_pss nss/gtests/ssl_gt
 +            ssl_sig_rsa_pkcs1_sha256);
  }
  
- TEST_P(TlsConnectGenericPre13, GroupPreferenceServerPriority) {
-@@ -293,7 +293,7 @@ TEST_P(TlsConnectGenericPre13, GroupPref
+ TEST_P(TlsKeyExchangeTest, Curve25519) {
+@@ -318,7 +318,7 @@ TEST_P(TlsConnectGenericPre13, GroupPref
    Connect();
  
    CheckKeys(ssl_kea_ecdh, ssl_grp_ec_curve25519, ssl_auth_rsa_sign,
@@ -91,7 +91,7 @@ diff -up nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable_pss nss/gtests/ssl_gt
  }
  
  #ifndef NSS_DISABLE_TLS_1_3
-@@ -312,7 +312,7 @@ TEST_P(TlsKeyExchangeTest13, Curve25519P
+@@ -337,7 +337,7 @@ TEST_P(TlsKeyExchangeTest13, Curve25519P
    Connect();
  
    CheckKeys(ssl_kea_ecdh, ssl_grp_ec_secp256r1, ssl_auth_rsa_sign,
@@ -100,7 +100,7 @@ diff -up nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable_pss nss/gtests/ssl_gt
    const std::vector<SSLNamedGroup> shares = {ssl_grp_ec_secp256r1};
    CheckKEXDetails(client_groups, shares);
  }
-@@ -332,7 +332,7 @@ TEST_P(TlsKeyExchangeTest13, Curve25519P
+@@ -357,7 +357,7 @@ TEST_P(TlsKeyExchangeTest13, Curve25519P
    Connect();
  
    CheckKeys(ssl_kea_ecdh, ssl_grp_ec_curve25519, ssl_auth_rsa_sign,
@@ -109,7 +109,7 @@ diff -up nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable_pss nss/gtests/ssl_gt
    const std::vector<SSLNamedGroup> shares = {ssl_grp_ec_curve25519};
    CheckKEXDetails(client_groups, shares);
  }
-@@ -354,7 +354,7 @@ TEST_P(TlsKeyExchangeTest13, EqualPriori
+@@ -379,7 +379,7 @@ TEST_P(TlsKeyExchangeTest13, EqualPriori
    Connect();
  
    CheckKeys(ssl_kea_ecdh, ssl_grp_ec_secp256r1, ssl_auth_rsa_sign,
@@ -118,7 +118,7 @@ diff -up nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable_pss nss/gtests/ssl_gt
    const std::vector<SSLNamedGroup> shares = {ssl_grp_ec_curve25519};
    CheckKEXDetails(client_groups, shares, ssl_grp_ec_secp256r1);
  }
-@@ -376,7 +376,7 @@ TEST_P(TlsKeyExchangeTest13, NotEqualPri
+@@ -401,7 +401,7 @@ TEST_P(TlsKeyExchangeTest13, NotEqualPri
    Connect();
  
    CheckKeys(ssl_kea_ecdh, ssl_grp_ec_secp256r1, ssl_auth_rsa_sign,
@@ -127,7 +127,7 @@ diff -up nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable_pss nss/gtests/ssl_gt
    const std::vector<SSLNamedGroup> shares = {ssl_grp_ec_curve25519};
    CheckKEXDetails(client_groups, shares, ssl_grp_ec_secp256r1);
  }
-@@ -398,7 +398,7 @@ TEST_P(TlsKeyExchangeTest13,
+@@ -423,7 +423,7 @@ TEST_P(TlsKeyExchangeTest13,
    Connect();
  
    CheckKeys(ssl_kea_ecdh, ssl_grp_ec_secp256r1, ssl_auth_rsa_sign,
@@ -136,7 +136,7 @@ diff -up nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable_pss nss/gtests/ssl_gt
    const std::vector<SSLNamedGroup> shares = {ssl_grp_ec_curve25519};
    CheckKEXDetails(client_groups, shares, ssl_grp_ec_secp256r1);
  }
-@@ -420,7 +420,7 @@ TEST_P(TlsKeyExchangeTest13,
+@@ -445,7 +445,7 @@ TEST_P(TlsKeyExchangeTest13,
    Connect();
  
    CheckKeys(ssl_kea_ecdh, ssl_grp_ec_secp256r1, ssl_auth_rsa_sign,
@@ -145,7 +145,7 @@ diff -up nss/gtests/ssl_gtest/ssl_ecdh_unittest.cc.disable_pss nss/gtests/ssl_gt
    const std::vector<SSLNamedGroup> shares = {ssl_grp_ec_curve25519};
    CheckKEXDetails(client_groups, shares, ssl_grp_ec_secp256r1);
  }
-@@ -482,7 +482,7 @@ TEST_P(TlsKeyExchangeTest13, MultipleCli
+@@ -507,7 +507,7 @@ TEST_P(TlsKeyExchangeTest13, MultipleCli
  
    // The server would accept 25519 but its preferred group (P256) has to win.
    CheckKeys(ssl_kea_ecdh, ssl_grp_ec_secp256r1, ssl_auth_rsa_sign,
