@@ -27,7 +27,7 @@
 Summary:          Network Security Services
 Name:             nss
 Version:          3.28.4
-Release:          11%{?dist}
+Release:          12%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -153,6 +153,8 @@ Patch140: nss-ssl3gthr.patch
 # Work around for yum
 # https://bugzilla.redhat.com/show_bug.cgi?id=1469526
 Patch141: nss-sysinit-getenv.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1377618
+Patch142: nss-transcript.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -266,6 +268,7 @@ pushd nss
 %patch139 -p1 -b .disable-pss-gtests
 %patch140 -p1 -b .ssl3gthr
 %patch141 -p1 -b .sysinit-getenv
+%patch142 -p1 -b .transcript
 popd
 
 #########################################################
@@ -856,6 +859,9 @@ fi
 
 
 %changelog
+* Fri Aug  4 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-12
+- Backport patch to simplify transcript calculation for CertificateVerify
+
 * Fri Jul 14 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-11
 - Rebuild to get correct release suffix (.el7 -> .el7_4)
 
