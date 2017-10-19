@@ -27,7 +27,7 @@
 Summary:          Network Security Services
 Name:             nss
 Version:          3.28.4
-Release:          12%{?dist}
+Release:          15%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -88,6 +88,7 @@ Source27:         secmod.db.xml
 Source30:         PayPalRootCA.cert
 Source31:         PayPalICA.cert
 Source32:         nss-rhel7.config
+Source33:         TestOldCA.p12
 
 Patch2:           add-relro-linker-option.patch
 Patch3:           renegotiate-transitional.patch
@@ -155,6 +156,11 @@ Patch140: nss-ssl3gthr.patch
 Patch141: nss-sysinit-getenv.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1377618
 Patch142: nss-transcript.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1399867
+Patch143: nss-pk12util-force-unicode.patch
+# Not upstreamed yet:
+# https://bugzilla.redhat.com/show_bug.cgi?id=1493911
+Patch144: nss-pk12util-faulty-aes.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -231,6 +237,7 @@ low level services.
 %{__cp} %{SOURCE19} -f ./nss/tests/libpkix/certs
 %{__cp} %{SOURCE30} -f ./nss/tests/libpkix/certs
 %{__cp} %{SOURCE31} -f ./nss/tests/libpkix/certs
+%{__cp} %{SOURCE33} -f ./nss/tests/tools
 %setup -q -T -D -n %{name}-%{version}
 
 %patch2 -p0 -b .relro
@@ -269,6 +276,8 @@ pushd nss
 %patch140 -p1 -b .ssl3gthr
 %patch141 -p1 -b .sysinit-getenv
 %patch142 -p1 -b .transcript
+%patch143 -p1 -b .pk12util-force-unicode
+%patch144 -p1 -b .pk12util-faulty-aes
 popd
 
 #########################################################
@@ -859,6 +868,15 @@ fi
 
 
 %changelog
+* Wed Sep 27 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-15
+- Add backward compatibility to pk12util regarding faulty PBES2 AES encryption
+
+* Thu Sep 21 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-14
+- Update iquote.patch to prefer nss.h from the source
+
+* Wed Sep 20 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-13
+- Add backward compatibility to pk12util regarding password encoding
+
 * Fri Aug  4 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-12
 - Backport patch to simplify transcript calculation for CertificateVerify
 
