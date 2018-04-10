@@ -1,13 +1,13 @@
-%global nspr_version 4.13.1
-%global nss_util_version 3.28.4
-%global nss_util_build -2
+%global nspr_version 4.17.0
+%global nss_util_version 3.34.0
+%global nss_util_build -1
 # adjust to the version that gets submitted for FIPS validation
-%global nss_softokn_fips_version 3.16.2
-%global nss_softokn_version 3.28.3
+%global nss_softokn_fips_version 3.34.0
+%global nss_softokn_version 3.34.0
 # Attention: Separate softokn versions for build and runtime.
-%global runtime_required_softokn_build_version -4
-# Building NSS doesn't require the softokn -13 build.
-%global build_required_softokn_build_version -4
+%global runtime_required_softokn_build_version -1
+# Building NSS doesn't require the same version of softokn built for runtime.
+%global build_required_softokn_build_version -1
 
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global allTools "certutil cmsutil crlutil derdump modutil pk12util pp signtool signver ssltap vfychain vfyserv"
@@ -26,8 +26,8 @@
 
 Summary:          Network Security Services
 Name:             nss
-Version:          3.28.4
-Release:          15%{?dist}
+Version:          3.34.0
+Release:          4%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -113,54 +113,34 @@ Patch55:          enable-fips-when-system-is-in-fips-mode.patch
 Patch56:          p-ignore-setpolicy.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=943144
 Patch62: nss-fix-deadlock-squash.patch
-# Two patches from from rhel6.8 that are also needed for rhel-7
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1054373
-Patch74: race.patch
-Patch94: nss-3.16-token-init-race.patch
 Patch100: fix-min-library-version-in-SSLVersionRange.patch
 Patch108: nss-sni-c-v-fix.patch
 Patch123: nss-skip-util-gtest.patch
 Patch126: nss-reorder-cipher-suites.patch
 Patch127: nss-disable-cipher-suites.patch
 Patch128: nss-enable-cipher-suites.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1320932
-Patch129: moz-1320932.patch
-# Disable RSA-PSS until the feature is complete
-Patch130: disable-pss.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1341054
-Patch132: nss-tstclnt-optspec.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1334976
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1336487
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1345083
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1350859
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1349705
-Patch133: nss-1334976-1336487-1345083-ca-2.14.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=956866
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1360207
-Patch134: nss-alert-handler.patch
+Patch130: nss-reorder-cipher-suites-gtests.patch
+Patch131: nss-disable-tls13-gtests.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1279520
 Patch135: nss-check-policy-file.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1345106
-Patch136: nss-tools-sha256-default.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1297397
-Patch137: nss-is-token-present-race.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1268143
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1268141
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1353724
-Patch138: nss-pk12util.patch
-Patch139: nss-disable-pss-gtests.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1328122
-Patch140: nss-ssl3gthr.patch
 # Work around for yum
 # https://bugzilla.redhat.com/show_bug.cgi?id=1469526
 Patch141: nss-sysinit-getenv.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1377618
-Patch142: nss-transcript.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1399867
-Patch143: nss-pk12util-force-unicode.patch
-# Not upstreamed yet:
-# https://bugzilla.redhat.com/show_bug.cgi?id=1493911
+
+# Patches backported from 3.35:
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1416265
 Patch144: nss-pk12util-faulty-aes.patch
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1278071
+Patch145: nss-increase-pkcs12-iterations.patch
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1415847
+Patch146: nss-modutil-suppress-password.patch
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1426361
+Patch147: nss-certutil-suppress-password.patch
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1423557
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1415171
+Patch148: nss-pss-fixes.patch
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1054373
+Patch149: nss-is-token-present-race.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -254,30 +234,23 @@ pushd nss
 %patch56 -p1 -b .1026677_ignore_set_policy
 %patch62 -p1 -b .fix_deadlock
 %patch100 -p0 -b .1171318
-%patch74 -p1 -b .race
 popd
-%patch94 -p0 -b .init-token-race
 %patch108 -p0 -b .sni_c_v_fix
 pushd nss
 %patch123 -p1 -b .skip-util-gtests
 %patch126 -p1 -b .reorder-cipher-suites
 %patch127 -p1 -b .disable-cipher-suites
 %patch128 -p1 -b .enable-cipher-suites
-%patch129 -p1 -b .fix_ssl_sh_typo
-%patch130 -p1 -b .disable_pss
-%patch132 -p1 -b .tstclnt-optspec
-%patch133 -p1 -b .mozilla-ca-policy-plus-ca-2.14
-%patch134 -p1 -b .alert-handler
+%patch130 -p1 -b .reorder-cipher-suites-gtests
+%patch131 -p1 -b .disable-tls13-gtests
 %patch135 -p1 -b .check_policy_file
-%patch136 -p1 -b .tools-sha256-default
-%patch137 -p1 -b .is-token-present-race
-%patch138 -p1 -b .pk12util
-%patch139 -p1 -b .disable-pss-gtests
-%patch140 -p1 -b .ssl3gthr
 %patch141 -p1 -b .sysinit-getenv
-%patch142 -p1 -b .transcript
-%patch143 -p1 -b .pk12util-force-unicode
 %patch144 -p1 -b .pk12util-faulty-aes
+%patch145 -p1 -b .increase-pkcs12-iterations
+%patch146 -p1 -b .suppress-modutil-password
+%patch147 -p1 -b .suppress-certutil-password
+%patch148 -p1 -b .pss-fixes
+%patch149 -p1 -b .is-token-present-race
 popd
 
 #########################################################
@@ -381,6 +354,9 @@ export IN_TREE_FREEBL_HEADERS_FIRST=1
 
 ##### phase 2: build the rest of nss
 export NSS_BLTEST_NOT_AVAILABLE=1
+
+export NSS_DISABLE_TLS_1_3=1
+
 %{__make} -C ./nss/coreconf
 %{__make} -C ./nss/lib/dbm
 
@@ -491,6 +467,10 @@ export USE_64
 %endif
 
 export NSS_BLTEST_NOT_AVAILABLE=1
+
+export NSS_DISABLE_TLS_1_3=1
+
+export NSS_FORCE_FIPS=1
 
 # needed for the fips mangling test
 export SOFTOKEN_LIB_DIR=%{_libdir}
@@ -846,6 +826,7 @@ fi
 %{_includedir}/nss3/smime.h
 %{_includedir}/nss3/ssl.h
 %{_includedir}/nss3/sslerr.h
+%{_includedir}/nss3/sslexp.h
 %{_includedir}/nss3/sslproto.h
 %{_includedir}/nss3/sslt.h
 
@@ -868,20 +849,51 @@ fi
 
 
 %changelog
-* Wed Sep 27 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-15
+* Mon Jan 15 2018 Daiki Ueno <dueno@redhat.com> - 3.34.0-4
+- Re-enable nss-is-token-present-race.patch
+
+* Fri Jan  5 2018 Daiki Ueno <dueno@redhat.com> - 3.34.0-3
+- Temporarily disable nss-is-token-present-race.patch
+
+* Thu Jan  4 2018 Daiki Ueno <dueno@redhat.com> - 3.34.0-2
+- Backport necessary changes from 3.35
+
+* Fri Nov 24 2017 Daiki Ueno <dueno@redhat.com> - 3.34.0-1
+- Rebase to NSS 3.34
+
+* Mon Oct 30 2017 Daiki Ueno <dueno@redhat.com> - 3.34.0-0.1.beta1
+- Rebase to NSS 3.34.BETA1
+
+* Wed Oct 25 2017 Daiki Ueno <dueno@redhat.com> - 3.33.0-3
+- Disable TLS 1.3
+
+* Wed Oct 18 2017 Daiki Ueno <dueno@redhat.com> - 3.33.0-2
+- Enable TLS 1.3
+
+* Mon Oct 16 2017 Daiki Ueno <dueno@redhat.com> - 3.33.0-1
+- Rebase to NSS 3.33
+- Disable TLS 1.3, temporarily disable failing gtests (Skip13Variants)
+- Temporarily disable race.patch and nss-3.16-token-init-race.patch,
+  which causes a deadlock in newly added test cases
+- Remove upstreamed patches: moz-1320932.patch,
+  nss-tstclnt-optspec.patch,
+  nss-1334976-1336487-1345083-ca-2.14.patch, nss-alert-handler.patch,
+  nss-tools-sha256-default.patch, nss-is-token-present-race.patch,
+  nss-pk12util.patch, nss-ssl3gthr.patch, and nss-transcript.patch
+
+* Mon Oct 16 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-14
 - Add backward compatibility to pk12util regarding faulty PBES2 AES encryption
 
-* Thu Sep 21 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-14
+* Mon Oct 16 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-13
 - Update iquote.patch to prefer nss.h from the source
 
-* Wed Sep 20 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-13
+* Mon Oct 16 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-12
 - Add backward compatibility to pk12util regarding password encoding
 
-* Fri Aug  4 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-12
+* Thu Aug 10 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-11
 - Backport patch to simplify transcript calculation for CertificateVerify
-
-* Fri Jul 14 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-11
-- Rebuild to get correct release suffix (.el7 -> .el7_4)
+- Enable TLS 1.3 and RSA-PSS
+- Disable some upstream tests failing due to downstream ciphersuites changes
 
 * Thu Jul 13 2017 Daiki Ueno <dueno@redhat.com> - 3.28.4-10
 - Work around yum crash due to new NSPR symbol being used in nss-sysinit,

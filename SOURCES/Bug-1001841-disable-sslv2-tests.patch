@@ -1,7 +1,7 @@
 diff -up nss/tests/ssl/ssl.sh.disableSSL2tests nss/tests/ssl/ssl.sh
---- nss/tests/ssl/ssl.sh.disableSSL2tests	2017-01-04 15:24:24.000000000 +0100
-+++ nss/tests/ssl/ssl.sh	2017-01-13 16:51:20.759277059 +0100
-@@ -63,8 +63,14 @@ ssl_init()
+--- nss/tests/ssl/ssl.sh.disableSSL2tests	2017-09-20 08:47:27.000000000 +0200
++++ nss/tests/ssl/ssl.sh	2017-10-06 16:19:10.812108552 +0200
+@@ -69,8 +69,14 @@ ssl_init()
  
    # Test case files
    SSLCOV=${QADIR}/ssl/sslcov.txt
@@ -17,7 +17,7 @@ diff -up nss/tests/ssl/ssl.sh.disableSSL2tests nss/tests/ssl/ssl.sh
    SSLPOLICY=${QADIR}/ssl/sslpolicy.txt
    REQUEST_FILE=${QADIR}/ssl/sslreq.dat
  
-@@ -129,7 +135,11 @@ is_selfserv_alive()
+@@ -128,7 +134,11 @@ is_selfserv_alive()
    fi
  
    echo "kill -0 ${PID} >/dev/null 2>/dev/null"
@@ -29,8 +29,8 @@ diff -up nss/tests/ssl/ssl.sh.disableSSL2tests nss/tests/ssl/ssl.sh
  
    echo "selfserv with PID ${PID} found at `date`"
  }
-@@ -153,7 +163,11 @@ wait_for_selfserv()
-       ${BINDIR}/tstclnt -p ${PORT} -h ${HOSTADDR} ${CLIENT_OPTIONS} -q \
+@@ -152,7 +162,11 @@ wait_for_selfserv()
+       ${BINDIR}/tstclnt -4 -p ${PORT} -h ${HOSTADDR} ${CLIENT_OPTIONS} -q \
                -d ${P_R_CLIENTDIR} $verbose < ${REQUEST_FILE}
        if [ $? -ne 0 ]; then
 +          if [ "${NSS_NO_SSL2}" = "1" ] && [[ ${EXP} -eq 0 || ${SSL2} -eq 0 ]]; then
@@ -41,16 +41,16 @@ diff -up nss/tests/ssl/ssl.sh.disableSSL2tests nss/tests/ssl/ssl.sh
        fi
    fi
    is_selfserv_alive
-@@ -272,7 +286,7 @@ ssl_cov()
+@@ -275,7 +289,7 @@ ssl_cov()
    start_selfserv # Launch the server
  
    VMIN="ssl3"
 -  VMAX="tls1.1"
 +  VMAX="tls1.2"
  
-   exec < ${SSLCOV}
+   ignore_blank_lines ${SSLCOV} | \
    while read ectype testmax param testname
-@@ -280,6 +294,12 @@ ssl_cov()
+@@ -283,6 +297,12 @@ ssl_cov()
        echo "${testname}" | grep "EXPORT" > /dev/null
        EXP=$?
  
@@ -60,6 +60,6 @@ diff -up nss/tests/ssl/ssl.sh.disableSSL2tests nss/tests/ssl/ssl.sh
 +         continue
 +      fi
 +
-       if [ "$ectype" = "ECC" -a -n "$NSS_DISABLE_ECC" ] ; then
+       if [ "$ectype" = "ECC" ] ; then
            echo "$SCRIPTNAME: skipping  $testname (ECC only)"
-       elif [ "`echo $ectype | cut -b 1`" != "#" ] ; then
+       else
