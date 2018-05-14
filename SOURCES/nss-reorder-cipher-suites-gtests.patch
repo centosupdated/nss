@@ -1,7 +1,7 @@
 diff -up nss/gtests/ssl_gtest/ssl_auth_unittest.cc.reorder-cipher-suites-gtests nss/gtests/ssl_gtest/ssl_auth_unittest.cc
---- nss/gtests/ssl_gtest/ssl_auth_unittest.cc.reorder-cipher-suites-gtests	2017-09-20 08:47:27.000000000 +0200
-+++ nss/gtests/ssl_gtest/ssl_auth_unittest.cc	2017-10-06 16:41:39.223713982 +0200
-@@ -222,7 +222,9 @@ static SSLNamedGroup NamedGroupForEcdsa3
+--- nss/gtests/ssl_gtest/ssl_auth_unittest.cc.reorder-cipher-suites-gtests	2018-03-05 16:58:32.000000000 +0100
++++ nss/gtests/ssl_gtest/ssl_auth_unittest.cc	2018-03-09 17:29:32.985313219 +0100
+@@ -231,7 +231,9 @@ static SSLNamedGroup NamedGroupForEcdsa3
    // NSS tries to match the group size to the symmetric cipher. In TLS 1.1 and
    // 1.0, TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA is the highest priority suite, so
    // we use P-384. With TLS 1.2 on we pick AES-128 GCM so use x25519.
@@ -12,7 +12,7 @@ diff -up nss/gtests/ssl_gtest/ssl_auth_unittest.cc.reorder-cipher-suites-gtests 
      return ssl_grp_ec_secp384r1;
    }
    return ssl_grp_ec_curve25519;
-@@ -806,20 +808,24 @@ INSTANTIATE_TEST_CASE_P(
+@@ -870,20 +872,24 @@ INSTANTIATE_TEST_CASE_P(
                         ::testing::Values(TlsAgent::kServerEcdsa256),
                         ::testing::Values(ssl_auth_ecdsa),
                         ::testing::Values(ssl_sig_ecdsa_secp256r1_sha256)));
@@ -39,9 +39,9 @@ diff -up nss/gtests/ssl_gtest/ssl_auth_unittest.cc.reorder-cipher-suites-gtests 
  INSTANTIATE_TEST_CASE_P(
      SignatureSchemeEcdsaSha1, TlsSignatureSchemeConfiguration,
      ::testing::Combine(TlsConnectTestBase::kTlsVariantsAll,
-@@ -828,4 +834,5 @@ INSTANTIATE_TEST_CASE_P(
+@@ -892,4 +898,5 @@ INSTANTIATE_TEST_CASE_P(
                                           TlsAgent::kServerEcdsa384),
                         ::testing::Values(ssl_auth_ecdsa),
                         ::testing::Values(ssl_sig_ecdsa_sha1)));
 +#endif
- }
+ }  // namespace nss_test
