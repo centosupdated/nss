@@ -27,7 +27,7 @@
 Summary:          Network Security Services
 Name:             nss
 Version:          3.36.0
-Release:          5%{?dist}
+Release:          7%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -135,9 +135,10 @@ Patch139: nss-modutil-skip-changepw-fips.patch
 # Work around for yum
 # https://bugzilla.redhat.com/show_bug.cgi?id=1469526
 Patch141: nss-sysinit-getenv.patch
-# To revert the change in:
-# https://hg.mozilla.org/projects/nss/rev/896e3eb3a799
-Patch142: nss-lockcert-api-change.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1483128
+Patch142: nss-ssl2-server-random.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1444960
+Patch143: nss-tests-ssl-normal-normal.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -246,7 +247,8 @@ pushd nss
 %patch138 -p1 -b .devslot-reinsert
 %patch139 -p1 -b .modutil-skip-changepw-fips
 %patch141 -p1 -b .sysinit-getenv
-%patch142 -p1 -R -b .lockcert-api-change
+%patch142 -p1 -b .ssl2-server-random
+%patch143 -p1 -b .tests-ssl-normal-normal
 popd
 
 #########################################################
@@ -847,6 +849,14 @@ fi
 
 
 %changelog
+* Wed Aug 29 2018 Daiki Ueno <dueno@redhat.com> - 3.36.0-7
+- Backport upstream fix for CVE-2018-12384
+- Remove nss-lockcert-api-change.patch, which turned out to be a
+  mistake (the symbol was not exported from libnss)
+
+* Thu Apr 19 2018 Daiki Ueno <dueno@redhat.com> - 3.36.0-6
+- Exercise SSL tests which only run under non-FIPS setting
+
 * Wed Apr 18 2018 Daiki Ueno <dueno@redhat.com> - 3.36.0-5
 - Restore CERT_LockCertTrust and CERT_UnlockCertTrust back in cert.h
 
