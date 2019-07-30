@@ -1,11 +1,13 @@
-%global nspr_version 4.20.0
-%global nss_version 3.41.0
+%global nspr_version 4.21.0
+%global nss_version 3.44.0
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global saved_files_dir %{_libdir}/nss/saved
-%global prelink_conf_dir %{_sysconfdir}/prelink.conf.d/
 %global dracutlibdir %{_prefix}/lib/dracut
 %global dracut_modules_dir %{dracutlibdir}/modules.d/05nss-softokn/
 %global dracut_conf_dir %{dracutlibdir}/dracut.conf.d
+
+# The timestamp of our downstream manual pages, e.g., nss-config.1
+%global manual_date "Nov 13 2013"
 
 %bcond_without tests
 
@@ -44,7 +46,7 @@ rpm.define(string.format("nss_release_tag NSS_%s_RTM",
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          5%{?dist}
+Release:          7%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Requires:         nspr >= %{nspr_version}
@@ -70,7 +72,6 @@ Source1:          nss-util.pc.in
 Source2:          nss-util-config.in
 Source3:          nss-softokn.pc.in
 Source4:          nss-softokn-config.in
-Source5:          nss-softokn-prelink.conf
 Source6:          nss-softokn-dracut-module-setup.sh
 Source7:          nss-softokn-dracut.conf
 Source8:          nss.pc.in
@@ -91,11 +92,14 @@ Source25:         key3.db.xml
 Source26:         key4.db.xml
 Source27:         secmod.db.xml
 Source28:         nss-p11-kit.config
+Source29:         nss-softokn-cavs-1.0.tar.gz
 
 # To inject hardening flags for DSO
 Patch1:           nss-dso-ldflags.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=617723
 Patch2:           nss-539183.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1549382
+Patch3:           nss-module-leak.patch
 # This patch uses the GCC -iquote option documented at
 # http://gcc.gnu.org/onlinedocs/gcc/Directory-Options.html#Directory-Options
 # to give the in-tree headers a higher priority over the system headers,
@@ -108,17 +112,41 @@ Patch2:           nss-539183.patch
 # Once the buildroot aha been bootstrapped the patch may be removed
 # but it doesn't hurt to keep it.
 Patch4:           iquote.patch
-# Local patch for enabling FIPS when the system is in FIPS mode:
-# https://bugzilla.redhat.com/show_bug.cgi?id=852023
-Patch55:          enable-fips-when-system-is-in-fips-mode.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1552767
+Patch5:           nss-skip-tls13-fips.patch
+# TLS 1.3 currently doesn't work under FIPS mode:
+# https://bugzilla.redhat.com/show_bug.cgi?id=1710372
+Patch6:           nss-fips-disable-tls13.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1552208
+Patch7:           nss-disable-pkcs1-sigalgs-tls13.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1553443
+Patch8:           nss-post-handshake-auth-with-tickets.patch
+# To revert the change in:
+# https://bugzilla.mozilla.org/show_bug.cgi?id=818686
+Patch9:		  nss-sysinit-userdb.patch
+# Disable nss-sysinit test which is sorely to test the above change
+Patch10:	  nss-skip-sysinit-gtests.patch
+# Upstream patch didn't make 3.44
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1546229
+Patch200:         nss-ike-patch.patch
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1546477
+Patch201:         nss-softokn-fips-update.patch
 # Local patch for TLS_ECDHE_{ECDSA|RSA}_WITH_3DES_EDE_CBC_SHA ciphers
 Patch58:          rhbz1185708-enable-ecc-3des-ciphers-by-default.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1493936
-Patch129:         nss-dsa.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1496124
-Patch150:         nss-3.39-create-public-key-on-private-import.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1513909
-Patch151:         nss-manpage-fixes.patch
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1473806
+Patch202:         nss-8-fix-public-key-from-priv.patch
+Patch204:         nss-8-add-ipsec-usage-to-manpage.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1560329
+Patch205:         nss-drbg-continuous.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1559906
+Patch206:         nss-fipstest-tls12-prf.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1554336
+Patch210:         nss-mpi-loop.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1540541
+Patch211:         nss-leading-zero.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1515342
+Patch212:         nss-input-check.patch
+
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -213,7 +241,6 @@ Requires:         nspr >= 4.12
 # For NSS_SecureMemcmpZero() from nss-util >= 3.33
 Requires:         nss-util >= 3.33
 Conflicts:        nss < 3.12.2.99.3-5
-Conflicts:        prelink < 0.4.3
 Conflicts:        filesystem < 3
 
 %description softokn-freebl
@@ -247,10 +274,14 @@ Header and library files for doing development with Network Security Services.
 
 
 %prep
-%setup -q -n %{name}-%{nss_archive_version}
+#autosetup -N -S quilt -n %{name}-%{nss_archive_version}
+%autosetup -N -n %{name}-%{nss_archive_version} -a 29
 pushd nss
 %autopatch -p1
 popd
+
+# https://bugzilla.redhat.com/show_bug.cgi?id=1247353
+find nss/lib/libpkix -perm /u+x -type f -exec chmod -x {} \;
 
 
 %build
@@ -292,6 +323,8 @@ export NSS_USE_SYSTEM_SQLITE=1
 
 export NSS_ALLOW_SSLKEYLOGFILE=1
 
+export NSS_SEED_ONLY_DEV_URANDOM=1
+
 %ifnarch noarch
 %if 0%{__isa_bits} == 64
 export USE_64=1
@@ -311,8 +344,12 @@ export POLICY_PATH="/etc/crypto-policies/back-ends"
 make -C ./nss
 
 # build the man pages clean
-pushd ./nss
-make clean_docs build_docs
+pushd ./nss/doc
+rm -rf ./nroff
+make clean
+echo -n %{manual_date} > date.xml
+echo -n %{version} > version.xml
+make
 popd
 
 # and copy them to the dist directory for %%install to find them
@@ -493,35 +530,6 @@ pushd nss/tests
 HOST=localhost DOMSUF=localdomain PORT=$MYRAND NSS_CYCLES=%{?nss_cycles} NSS_TESTS=%{?nss_tests} NSS_SSL_TESTS=%{?nss_ssl_tests} NSS_SSL_RUN=%{?nss_ssl_run} ./all.sh
 popd
 
-# Normally, the grep exit status is 0 if selected lines are found and 1 otherwise,
-# Grep exits with status greater than 1 if an error ocurred.
-# If there are test failures we expect TEST_FAILURES > 0 and GREP_EXIT_STATUS = 0,
-# With no test failures we expect TEST_FAILURES = 0 and GREP_EXIT_STATUS = 1, whereas
-# GREP_EXIT_STATUS > 1 would indicate an error in grep such as failure to find the log file.
-killall $RANDSERV || :
-
-TEST_FAILURES=$(grep -c -- '- FAILED$' ./tests_results/security/localhost.1/output.log) || GREP_EXIT_STATUS=$?
-
-if [ ${GREP_EXIT_STATUS:-0} -eq 1 ]; then
-  echo "okay: test suite detected no failures"
-else
-  if [ ${GREP_EXIT_STATUS:-0} -eq 0 ]; then
-    # while a situation in which grep return status is 0 and it doesn't output
-    # anything shouldn't happen, set the default to something that is
-    # obviously wrong (-1)
-    echo "error: test suite had ${TEST_FAILURES:--1} test failure(s)"
-    exit 1
-  else
-    if [ ${GREP_EXIT_STATUS:-0} -eq 2 ]; then
-      echo "error: grep has not found log file"
-      exit 1
-    else
-      echo "error: grep failed with exit code: ${GREP_EXIT_STATUS}"
-      exit 1
-    fi
-  fi
-fi
-echo "test suite completed"
 %endif
 
 %install
@@ -535,7 +543,6 @@ mkdir -p $RPM_BUILD_ROOT/%{_libdir}
 mkdir -p $RPM_BUILD_ROOT/%{unsupported_tools_directory}
 mkdir -p $RPM_BUILD_ROOT/%{_libdir}/pkgconfig
 mkdir -p $RPM_BUILD_ROOT/%{saved_files_dir}
-mkdir -p $RPM_BUILD_ROOT/%{prelink_conf_dir}
 mkdir -p $RPM_BUILD_ROOT/%{dracut_modules_dir}
 mkdir -p $RPM_BUILD_ROOT/%{dracut_conf_dir}
 mkdir -p $RPM_BUILD_ROOT/%{_sysconfdir}/crypto-policies/local.d
@@ -546,7 +553,6 @@ mkdir -p $RPM_BUILD_ROOT/%{_sysconfdir}/crypto-policies/local.d
 mkdir -p $RPM_BUILD_ROOT%{_datadir}/doc/nss-tools
 %endif
 
-install -m 644 %{SOURCE5} $RPM_BUILD_ROOT/%{prelink_conf_dir}
 install -m 755 %{SOURCE6} $RPM_BUILD_ROOT/%{dracut_modules_dir}/module-setup.sh
 install -m 644 %{SOURCE7} $RPM_BUILD_ROOT/%{dracut_conf_dir}/50-nss-softokn.conf
 
@@ -657,10 +663,10 @@ install -p -m 644 %{SOURCE28} $RPM_BUILD_ROOT/%{_sysconfdir}/crypto-policies/loc
 /usr/bin/setup-nsssysinit.sh on
 
 %post
-update-crypto-policies --no-reload
+update-crypto-policies --no-reload &> /dev/null || :
 
 %postun
-update-crypto-policies --no-reload
+update-crypto-policies --no-reload &> /dev/null || :
 
 
 %files
@@ -880,8 +886,6 @@ update-crypto-policies --no-reload
 %{_libdir}/libfreeblpriv3.so
 %{_libdir}/libfreeblpriv3.chk
 #shared
-%dir %{prelink_conf_dir}
-%{prelink_conf_dir}/nss-softokn-prelink.conf
 %dir %{dracut_modules_dir}
 %{dracut_modules_dir}/module-setup.sh
 %{dracut_conf_dir}/50-nss-softokn.conf
@@ -915,6 +919,43 @@ update-crypto-policies --no-reload
 
 
 %changelog
+* Wed Jul  3 2019 Daiki Ueno <dueno@redhat.com> - 3.44.0-7
+- Backport fixes from 3.44.1
+
+* Wed Jun 26 2019 Daiki Ueno <dueno@redhat.com> - 3.44.0-6
+- Add continuous RNG test required by FIPS
+- fipstest: use CKM_TLS12_MASTER_KEY_DERIVE instead of vendor specific mechanism
+
+* Mon Jun 10 2019 Daiki Ueno <dueno@redhat.com> - 3.44.0-5
+- Rebuild with the correct build target
+
+*Fri Jun 7 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-4.1
+- rebuild to try to retrigger CI tests
+
+*Wed Jun 5 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-4
+- Fix certutil man page
+- Fix extracting a public key from a private key for dh, ec, and dsa
+
+* Thu May 30 2019 Daiki Ueno <dueno@redhat.com> - 3.44.0-3
+- Disable TLS 1.3 under FIPS mode
+- Disable RSASSA-PKCS1-v1_5 in TLS 1.3
+- Fix post-handshake auth transcript calculation if
+  SSL_ENABLE_SESSION_TICKETS is set
+- Revert the change to use XDG basedirs (mozilla#818686)
+
+* Fri May 24 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-2
+- Add ike mechanisms in softokn
+- Add FIPS checks in softoken
+
+* Fri May 24 2019 Daiki Ueno <dueno@redhat.com> - 3.44.0-1
+- Update to NSS 3.44
+- Define NSS_SEED_ONLY_DEV_URANDOM=1 to exclusively use getentropy
+- Use %%autosetup
+- Clean up manual pages generation
+- Clean up %%check
+- Remove prelink dependency, which is not available in RHEL-8
+- Remove upstreamed patches
+
 * Mon Dec 17 2018 Daiki Ueno <dueno@redhat.com> - 3.41.0-5
 - Update manual pages to reflect recent changes in commands
 
