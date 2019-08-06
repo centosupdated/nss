@@ -10,7 +10,7 @@ SOURCES/cert8.db.xml
 SOURCES/cert9.db.xml
 SOURCES/key3.db.xml
 SOURCES/key4.db.xml
-SOURCES/nss-3.36.0.tar.gz
+SOURCES/nss-3.44.tar.gz
 SOURCES/nss-config.xml
 SOURCES/secmod.db.xml
 SOURCES/setup-nsssysinit.xml
