@@ -46,7 +46,7 @@ rpm.define(string.format("nss_release_tag NSS_%s_RTM",
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          7%{?dist}
+Release:          8%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Requires:         nspr >= %{nspr_version}
@@ -146,6 +146,7 @@ Patch210:         nss-mpi-loop.patch
 Patch211:         nss-leading-zero.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1515342
 Patch212:         nss-input-check.patch
+Patch213:         nss-3.44-missing-softokn-kdf.patch
 
 
 %description
@@ -919,6 +920,11 @@ update-crypto-policies --no-reload &> /dev/null || :
 
 
 %changelog
+* Thu Aug  8 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-8
+- CKM_NSS_IKE1_APP_B_PRF_DERIVE was missing from the mechanism list, preventing
+  PK11_Derive*() from using it. Add gtests for the PK11_Derive interface for
+  all the CKM_NSS_IKE*_DERIVE mechanism.
+
 * Wed Jul  3 2019 Daiki Ueno <dueno@redhat.com> - 3.44.0-7
 - Backport fixes from 3.44.1
 
