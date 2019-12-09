@@ -46,7 +46,7 @@ rpm.define(string.format("nss_release_tag NSS_%s_RTM",
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          8%{?dist}
+Release:          9%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Requires:         nspr >= %{nspr_version}
@@ -147,6 +147,7 @@ Patch211:         nss-leading-zero.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1515342
 Patch212:         nss-input-check.patch
 Patch213:         nss-3.44-missing-softokn-kdf.patch
+Patch218:         nss-3.44-encrypt-update.patch
 
 
 %description
@@ -920,6 +921,9 @@ update-crypto-policies --no-reload &> /dev/null || :
 
 
 %changelog
+* Wed Dec  4 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-9
+- Fix out-of-bounds write in NSC_EncryptUpdate (#1775912)
+
 * Thu Aug  8 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-8
 - CKM_NSS_IKE1_APP_B_PRF_DERIVE was missing from the mechanism list, preventing
   PK11_Derive*() from using it. Add gtests for the PK11_Derive interface for
