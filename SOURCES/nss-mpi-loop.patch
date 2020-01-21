@@ -1,0 +1,24 @@
+# HG changeset patch
+# User Greg Rubin <rubin@amazon.com>
+# Date 1558464083 25200
+#      Tue May 21 11:41:23 2019 -0700
+# Branch NSS_3_44_BRANCH
+# Node ID 1eac9016c021055018389a5cb117678ecc61782a
+# Parent  416a8f7cf8986103b4d74694aac1198edbb08b3e
+Bug 1554336 - Optimize away unneeded loop in mpi.c r=kevinjacobs,jcj
+
+diff --git a/lib/freebl/mpi/mpi.c b/lib/freebl/mpi/mpi.c
+--- a/lib/freebl/mpi/mpi.c
++++ b/lib/freebl/mpi/mpi.c
+@@ -2063,7 +2063,10 @@ s_mp_almost_inverse(const mp_int *a, con
+             }
+         }
+     if (res >= 0) {
+-        while (MP_SIGN(c) != MP_ZPOS) {
++        if (mp_cmp_mag(c, p) >= 0) {
++            MP_CHECKOK(mp_div(c, p, NULL, c));
++        }
++        if (MP_SIGN(c) != MP_ZPOS) {
+             MP_CHECKOK(mp_add(c, p, c));
+         }
+         res = k;
