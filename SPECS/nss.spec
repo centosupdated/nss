@@ -46,7 +46,7 @@ rpm.define(string.format("nss_release_tag NSS_%s_RTM",
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          9%{?dist}
+Release:          15%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Requires:         nspr >= %{nspr_version}
@@ -147,7 +147,17 @@ Patch211:         nss-leading-zero.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1515342
 Patch212:         nss-input-check.patch
 Patch213:         nss-3.44-missing-softokn-kdf.patch
+Patch214:         nss-3.44-cmac.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1566131
+Patch215:         nss-3.44-ske-policy.patch
+Patch216:         nss-3.44-kbkdf.patch
+Patch217:         nss-3.44-kbkdf-update.patch
 Patch218:         nss-3.44-encrypt-update.patch
+Patch219:         nss-3.44-kbkdf-coverity.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1611209
+Patch220:         nss-3.44-fix-swapped-cmac.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1610687
+Patch221:         nss-3.44-fix-cmac-alignment-crash.patch
 
 
 %description
@@ -603,7 +613,7 @@ do
 done
 
 # Copy some freebl include files we also want
-for file in blapi.h alghmac.h
+for file in blapi.h alghmac.h cmac.h
 do
   install -p -m 644 dist/private/nss/$file $RPM_BUILD_ROOT/%{_includedir}/nss3
 done
@@ -897,6 +907,7 @@ update-crypto-policies --no-reload &> /dev/null || :
 %{_includedir}/nss3/blapi.h
 %{_includedir}/nss3/blapit.h
 %{_includedir}/nss3/alghmac.h
+%{_includedir}/nss3/cmac.h
 %{_includedir}/nss3/lowkeyi.h
 %{_includedir}/nss3/lowkeyti.h
 
@@ -921,8 +932,28 @@ update-crypto-policies --no-reload &> /dev/null || :
 
 
 %changelog
-* Wed Dec  4 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-9
-- Fix out-of-bounds write in NSC_EncryptUpdate (#1775912)
+* Fri Jan 31 2020 Bob Relyea <rrelyea@redhat.com> - 3.44.0-15
+- Fix swapped CMAC PKCS #11 values.
+- Fix data alignment crash in CMAC.
+
+* Tue Dec 3 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-14
+- Fix coverify scan issue
+
+* Mon Dec 2 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-13
+- Fix endian problem in SP-800 108 code.
+
+* Thu Nov 28 2019 Daiki Ueno <dueno@redhat.com> - 3.44.0-12
+- Install cmac.h required by blapi.h (#1764513)
+- Fix out-of-bounds write in NSC_EncryptUpdate (#1775913)
+
+* Wed Nov 27 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-11
+- Add SP-800 108 Generalized kdf
+
+* Mon Nov 11 2019 Daiki Ueno <dueno@redhat.com> - 3.44.0-10
+- Check policy against hash algorithms used for ServerKeyExchange (#1730039)
+
+* Wed Nov  6 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-9
+- Add CMAC
 
 * Thu Aug  8 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-8
 - CKM_NSS_IKE1_APP_B_PRF_DERIVE was missing from the mechanism list, preventing
