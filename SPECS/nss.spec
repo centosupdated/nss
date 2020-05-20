@@ -41,7 +41,7 @@ rpm.define(string.format("nss_archive_version %s",
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          5%{?dist}
+Release:          7%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -166,8 +166,9 @@ Patch155: nss-post-handshake-auth-with-tickets.patch
 # https://bugzilla.mozilla.org/show_bug.cgi?id=1473806
 Patch156: nss-fix-public-key-from-priv.patch
 Patch157: nss-add-ipsec-usage-to-manpage.patch
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1571677
-Patch158: nss-fix-pkix-name-constraints-common-name.patch
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1515342
+Patch159: nss-3.44-handle-malformed-ecdh.patch
+Patch160: nss-3.44-handle-malformed-ecdh-gtests.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -282,7 +283,8 @@ popd
 %patch156 -p1 -b .pub-priv-mechs
 %patch157 -p1 -b .ipsec-usage
 pushd nss
-%patch158 -p1 -b .pkix-name-constraints-common-name
+%patch159 -p1 -b .handle-malformed-ecdh
+%patch160 -p1 -b .handle-malformed-ecdh-gtests
 popd
 
 #########################################################
@@ -894,9 +896,16 @@ fi
 
 
 %changelog
-* Wed Aug 14 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-5
-- Fix pkix name constraints processing to only process the common name if the
-  certusage you are checking is IPSEC or SSL Server.
+* Fri Dec 6 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-7
+- Increase timeout on ssl_gtest so that slow platforms can complete when
+   running on a busy system.
+
+* Thu Dec 5 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-6
+- back out out-of-bounds patch (patch for nss-softokn).
+- Fix segfault on empty or malformed ecdh keys (#1777712)
+
+* Wed Dec 4 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-5
+- Fix out-of-bounds write in NSC_EncryptUpdate (#1775910)
 
 * Wed Jun 5 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-4
 - Fix certutil man page
