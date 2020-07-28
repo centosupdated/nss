@@ -46,7 +46,7 @@ rpm.define(string.format("nss_release_tag NSS_%s_RTM",
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          14%{?dist}
+Release:          15%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Requires:         nspr >= %{nspr_version}
@@ -154,6 +154,10 @@ Patch216:         nss-3.44-kbkdf.patch
 Patch217:         nss-3.44-kbkdf-update.patch
 Patch218:         nss-3.44-encrypt-update.patch
 Patch219:         nss-3.44-kbkdf-coverity.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1611209
+Patch220:         nss-3.44-fix-swapped-cmac.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1610687
+Patch221:         nss-3.44-fix-cmac-alignment-crash.patch
 
 
 %description
@@ -928,6 +932,10 @@ update-crypto-policies --no-reload &> /dev/null || :
 
 
 %changelog
+* Fri Jan 31 2020 Bob Relyea <rrelyea@redhat.com> - 3.44.0-15
+- Fix swapped CMAC PKCS #11 values.
+- Fix data alignment crash in CMAC.
+
 * Tue Dec 3 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-14
 - Fix coverify scan issue
 
