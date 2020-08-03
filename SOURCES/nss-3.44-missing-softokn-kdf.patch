@@ -1,28 +1,19 @@
-diff -up ./gtests/pk11_gtest/manifest.mn.missing_kdf ./gtests/pk11_gtest/manifest.mn
---- ./gtests/pk11_gtest/manifest.mn.missing_kdf	2019-08-08 10:22:53.072100034 -0700
-+++ ./gtests/pk11_gtest/manifest.mn	2019-08-08 10:23:33.424061237 -0700
-@@ -14,6 +14,7 @@ CPPSRCS = \
-       pk11_encrypt_derive_unittest.cc \
-       pk11_export_unittest.cc \
+Index: nss/gtests/pk11_gtest/manifest.mn
+===================================================================
+--- nss.orig/gtests/pk11_gtest/manifest.mn
++++ nss/gtests/pk11_gtest/manifest.mn
+@@ -23,6 +23,7 @@ CPPSRCS = \
+       pk11_find_certs_unittest.cc \
+       pk11_hkdf_unittest.cc \
        pk11_import_unittest.cc \
 +      pk11_kdf_unittest.cc \
-       pk11_pbkdf2_unittest.cc \
-       pk11_prf_unittest.cc \
-       pk11_prng_unittest.cc \
-diff -up ./gtests/pk11_gtest/pk11_gtest.gyp.missing_kdf ./gtests/pk11_gtest/pk11_gtest.gyp
---- ./gtests/pk11_gtest/pk11_gtest.gyp.missing_kdf	2019-08-08 10:23:13.298080588 -0700
-+++ ./gtests/pk11_gtest/pk11_gtest.gyp	2019-08-08 10:23:49.728045561 -0700
-@@ -19,6 +19,7 @@
-         'pk11_ecdsa_unittest.cc',
-         'pk11_encrypt_derive_unittest.cc',
-         'pk11_import_unittest.cc',
-+        'pk11_kdf_unittest.cc',
-         'pk11_pbkdf2_unittest.cc',
-         'pk11_prf_unittest.cc',
-         'pk11_prng_unittest.cc',
-diff -up ./gtests/pk11_gtest/pk11_kdf_unittest.cc.missing_kdf ./gtests/pk11_gtest/pk11_kdf_unittest.cc
---- ./gtests/pk11_gtest/pk11_kdf_unittest.cc.missing_kdf	2019-08-07 14:23:28.657960569 -0700
-+++ ./gtests/pk11_gtest/pk11_kdf_unittest.cc	2019-08-08 10:22:38.015114511 -0700
+       pk11_kbkdf.cc \
+       pk11_keygen.cc \
+       pk11_key_unittest.cc \
+Index: nss/gtests/pk11_gtest/pk11_kdf_unittest.cc
+===================================================================
+--- /dev/null
++++ nss/gtests/pk11_gtest/pk11_kdf_unittest.cc
 @@ -0,0 +1,509 @@
 +/* -*- Mode: C++; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
 +/* vim: set ts=2 et sw=2 tw=80: */
@@ -533,28 +524,16 @@ diff -up ./gtests/pk11_gtest/pk11_kdf_unittest.cc.missing_kdf ./gtests/pk11_gtes
 +}
 +
 +}  // namespace nss_test
-diff -up ./lib/softoken/pkcs11.c.missing_kdf ./lib/softoken/pkcs11.c
---- ./lib/softoken/pkcs11.c.missing_kdf	2019-08-07 14:18:55.039435109 -0700
-+++ ./lib/softoken/pkcs11.c	2019-08-08 10:28:12.449792962 -0700
-@@ -516,7 +516,8 @@ static const struct mechanismList mechan
-     /* --------------------IPSEC ----------------------- */
-     { CKM_NSS_IKE_PRF_PLUS_DERIVE, { 8, 255 * 64, CKF_DERIVE }, PR_TRUE },
-     { CKM_NSS_IKE_PRF_DERIVE, { 8, 64, CKF_DERIVE }, PR_TRUE },
--    { CKM_NSS_IKE1_PRF_DERIVE, { 8, 64, CKF_DERIVE }, PR_TRUE }
-+    { CKM_NSS_IKE1_PRF_DERIVE, { 8, 64, CKF_DERIVE }, PR_TRUE },
-+    { CKM_NSS_IKE1_APP_B_PRF_DERIVE, { 8, 255 * 64, CKF_DERIVE }, PR_TRUE }
- };
- static const CK_ULONG mechanismCount = sizeof(mechanisms) / sizeof(mechanisms[0]);
- 
-diff -up ./lib/softoken/sftkike.c.missing_kdf ./lib/softoken/sftkike.c
---- ./lib/softoken/sftkike.c.missing_kdf	2019-08-08 10:24:27.872008887 -0700
-+++ ./lib/softoken/sftkike.c	2019-08-08 10:27:34.416829530 -0700
-@@ -744,7 +744,7 @@ sftk_ike1_appendix_b_prf(CK_SESSION_HAND
-       *   key is inKey
-       */
+Index: nss/lib/softoken/sftkike.c
+===================================================================
+--- nss.orig/lib/softoken/sftkike.c
++++ nss/lib/softoken/sftkike.c
+@@ -774,7 +774,7 @@ sftk_ike1_appendix_b_prf(CK_SESSION_HAND
+      *   key is inKey
+      */
      thisKey = outKeyData;
 -    for (genKeySize = 0; genKeySize <= keySize; genKeySize += macSize) {
 +    for (genKeySize = 0; genKeySize < keySize; genKeySize += macSize) {
+         PRBool hashedData = PR_FALSE;
          crv = prf_init(&context, inKey->attrib.pValue, inKey->attrib.ulValueLen);
          if (crv != CKR_OK) {
-             goto fail;
