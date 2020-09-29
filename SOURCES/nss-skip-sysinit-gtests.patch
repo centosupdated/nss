@@ -1,11 +1,11 @@
 diff -up nss/gtests/manifest.mn.skip-sysinit-gtests nss/gtests/manifest.mn
---- nss/gtests/manifest.mn.skip-sysinit-gtests	2019-04-26 12:55:05.979302035 +0200
-+++ nss/gtests/manifest.mn	2019-04-26 12:55:09.507228984 +0200
-@@ -27,7 +27,6 @@ NSS_SRCDIRS = \
+--- nss/gtests/manifest.mn.skip-sysinit-gtests	2020-07-22 17:52:34.117219907 +0200
++++ nss/gtests/manifest.mn	2020-07-22 17:53:10.196957474 +0200
+@@ -31,7 +31,6 @@ NSS_SRCDIRS = \
  	smime_gtest \
  	softoken_gtest \
  	ssl_gtest \
 -	$(SYSINIT_GTEST) \
  	nss_bogo_shim \
+ 	pkcs11testmodule \
  	$(NULL)
- endif

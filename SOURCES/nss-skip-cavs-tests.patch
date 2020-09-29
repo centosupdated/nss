@@ -1,0 +1,11 @@
+diff -up nss/tests/fips/fips.sh.skip-cavs nss/tests/fips/fips.sh
+--- nss/tests/fips/fips.sh.skip-cavs	2020-07-29 08:38:23.930846917 +0200
++++ nss/tests/fips/fips.sh	2020-07-29 08:38:30.001805500 +0200
+@@ -318,6 +318,6 @@ fips_cleanup()
+ 
+ fips_init
+ fips_140
+-fips_cavs
++#fips_cavs
+ fips_cleanup
+ echo "fips.sh done"

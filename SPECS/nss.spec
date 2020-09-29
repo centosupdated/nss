@@ -1,14 +1,14 @@
-%global nspr_version 4.21.0
-%global nss_util_version 3.44.0
-%global nss_util_build -3
+%global nspr_version 4.25.0
+%global nss_util_version 3.53.1
+%global nss_util_build -1
 # adjust to the version that gets submitted for FIPS validation
-%global nss_softokn_fips_version 3.44.0
-%global nss_softokn_version 3.44.0
+%global nss_softokn_fips_version 3.53.1
+%global nss_softokn_version 3.53.1
 # Attention: Separate softokn versions for build and runtime.
-%global runtime_required_softokn_build_version -1
+%global runtime_required_softokn_build_version -2
 # Building NSS doesn't require the same version of softokn built for runtime.
-%global build_required_softokn_build_version -1
-%global nss_version 3.44.0
+%global build_required_softokn_build_version -2
+%global nss_version 3.53.1
 
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global allTools "certutil cmsutil crlutil derdump modutil nss-policy-check pk12util pp signtool signver ssltap vfychain vfyserv"
@@ -41,7 +41,7 @@ rpm.define(string.format("nss_archive_version %s",
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          7%{?dist}
+Release:          3%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -126,7 +126,9 @@ Patch53:          Bug-1001841-disable-sslv2-tests.patch
 Patch56:          p-ignore-setpolicy.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=943144
 Patch62: nss-fix-deadlock-squash.patch
-Patch100: fix-min-library-version-in-SSLVersionRange.patch
+# In RHEL-7, we still disable TLS 1.3 by default, and set SSL 3.0 as
+# the hard minimum
+Patch100: nss-version-range.patch
 Patch108: nss-sni-c-v-fix.patch
 Patch123: nss-skip-util-gtest.patch
 Patch126: nss-reorder-cipher-suites.patch
@@ -140,8 +142,6 @@ Patch139: nss-modutil-skip-changepw-fips.patch
 # Work around for yum
 # https://bugzilla.redhat.com/show_bug.cgi?id=1469526
 Patch141: nss-sysinit-getenv.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1542207
-Patch147: nss-dsa-policy.patch
 # To revert the change in:
 # https://bugzilla.mozilla.org/show_bug.cgi?id=818686
 Patch148: nss-sysinit-userdb.patch
@@ -150,25 +150,24 @@ Patch149: nss-skip-sysinit-gtests.patch
 # Enable SSLv2 compatible ClientHello, disabled in the change:
 # https://bugzilla.mozilla.org/show_bug.cgi?id=1483128
 Patch150: nss-ssl2-compatible-client-hello.patch
-# TLS 1.3 currently doesn't work under FIPS mode:
-# https://bugzilla.redhat.com/show_bug.cgi?id=1710372
-Patch151: nss-skip-tls13-fips-tests.sh
 # For backward compatibility: make -V "ssl3:" continue working, while
 # the minimum version is clamped to tls1.0
 Patch152: nss-version-range-set.patch
-# TLS 1.3 currently doesn't work under FIPS mode:
-# https://bugzilla.redhat.com/show_bug.cgi?id=1710372
-Patch153: nss-fips-disable-tls13.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1552208
-Patch154: nss-disable-pkcs1-sigalgs-tls13.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1553443
-Patch155: nss-post-handshake-auth-with-tickets.patch
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1473806
-Patch156: nss-fix-public-key-from-priv.patch
-Patch157: nss-add-ipsec-usage-to-manpage.patch
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1515342
-Patch159: nss-3.44-handle-malformed-ecdh.patch
-Patch160: nss-3.44-handle-malformed-ecdh-gtests.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1646324
+Patch154: nss-rsa-pkcs1-sigalgs.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1648822
+Patch155: nss-3.53.1-diffie_hellman_checks.patch
+# CAVS testing should be done in nss-softkn package
+Patch156: nss-skip-cavs-tests.patch
+# no upsteam bug yet
+Patch157: nss-3.53-fix-private_key_mac.patch
+# To revert the testing portion of the change:
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1594933
+Patch158: nss-sql-default-tests.patch
+# Local patch: disable Delegated Credentials
+Patch159: nss-disable-dc.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1648822
+Patch160: nss-3.53.1-remove-timing-tests.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -259,7 +258,7 @@ pushd nss
 %patch53 -p1 -b .disableSSL2tests
 %patch56 -p1 -b .1026677_ignore_set_policy
 %patch62 -p1 -b .fix_deadlock
-%patch100 -p0 -b .1171318
+%patch100 -p1 -b .version-range
 popd
 %patch108 -p0 -b .sni_c_v_fix
 pushd nss
@@ -267,24 +266,20 @@ pushd nss
 %patch126 -p1 -b .reorder-cipher-suites
 %patch127 -p1 -b .disable-cipher-suites
 %patch130 -p1 -b .reorder-cipher-suites-gtests
-%patch136 -p1 -R -b .sql-default
+%patch136 -p1 -b .sql-default
 %patch139 -p1 -b .modutil-skip-changepw-fips
 %patch148 -R -p1 -b .sysinit-userdb
 %patch141 -p1 -b .sysinit-getenv
-%patch147 -p1 -b .dsa-policy
 %patch149 -p1 -b .skip-sysinit-gtests
 %patch150 -p1 -b .ssl2hello
-%patch151 -p1 -b .skip-tls13-fips-mode
 %patch152 -p1 -b .version-range-set
-%patch153 -p1 -b .fips-disable-tls13
-%patch154 -p1 -b .disable-pkcs1-sigalgs-tls13
-%patch155 -p1 -b .post-handshake-auth-with-tickets
-popd
-%patch156 -p1 -b .pub-priv-mechs
-%patch157 -p1 -b .ipsec-usage
-pushd nss
-%patch159 -p1 -b .handle-malformed-ecdh
-%patch160 -p1 -b .handle-malformed-ecdh-gtests
+%patch154 -p1 -b .rsa-pkcs1-sigalgs
+%patch155 -p1 -b .dh-checks
+%patch156 -p1 -b .skip-cavs
+%patch157 -p1 -b .privkey-mac
+%patch158 -p1 -R -b .sql-default-tests
+%patch159 -p1 -b .dc
+%patch160 -p1 -b .remove-timing-tests
 popd
 
 #########################################################
@@ -391,9 +386,6 @@ export NSS_BLTEST_NOT_AVAILABLE=1
 
 export NSS_FORCE_FIPS=1
 
-%{__make} -C ./nss/coreconf
-%{__make} -C ./nss/lib/dbm
-
 # Set the policy file location
 # if set NSS will always check for the policy file and load if it exists
 export POLICY_FILE="nss-rhel7.config"
@@ -406,7 +398,9 @@ export POLICY_PATH="/etc/pki/nss-legacy"
 %{__mkdir_p} ./dist/private/nss
 %{__mv} ./nss/verref.h ./dist/private/nss/verref.h
 
-%{__make} -C ./nss
+%{__make} -C ./nss all
+%{__make} -C ./nss latest
+
 unset NSS_BLTEST_NOT_AVAILABLE
 
 # build the man pages clean
@@ -561,7 +555,9 @@ pushd ./nss/tests/
 # all.sh is the test suite script
 
 #  don't need to run all the tests when testing packaging
-#  nss_cycles: standard pkix upgradedb sharedb
+export NSS_DEFAULT_DB_TYPE=dbm  #in RHEL 7, the default db is sql, but we want
+                                # standard to test dbm, or upgradedb will fail
+%global nss_cycles "standard pkix upgradedb sharedb"
 %global nss_tests "libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains ec gtests ssl_gtests"
 #  nss_ssl_tests: crl bypass_normal normal_bypass normal_fips fips_normal iopr
 #  nss_ssl_run: cov auth stress
@@ -896,16 +892,30 @@ fi
 
 
 %changelog
-* Fri Dec 6 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-7
+* Sat Aug  1 2020 Daiki Ueno <dueno@redhat.com> - 3.53.1-3
+- Disable dh timing test because it's unreliable on s390 (from Bob Relyea)
+- Explicitly enable upgradedb/sharedb test cycles
+
+* Thu Jul 30 2020 Daiki Ueno <dueno@redhat.com> - 3.53.1-2
+- Disable TLS 1.3 by default
+
+* Wed Jul 22 2020 Daiki Ueno <dueno@redhat.com> - 3.53.1-1
+- Rebase to NSS 3.53.1
+
+* Fri Dec 6 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-8
 - Increase timeout on ssl_gtest so that slow platforms can complete when
    running on a busy system.
 
-* Thu Dec 5 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-6
+* Thu Dec 5 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-7
 - back out out-of-bounds patch (patch for nss-softokn).
 - Fix segfault on empty or malformed ecdh keys (#1777712)
 
-* Wed Dec 4 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-5
-- Fix out-of-bounds write in NSC_EncryptUpdate (#1775910)
+* Wed Dec 4 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-6
+- Fix out-of-bounds write in NSC_EncryptUpdate (#1775911,#1775910)
+
+* Wed Aug 14 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-5
+- Fix pkix name constraints processing to only process the common name if the
+  certusage you are checking is IPSEC or SSL Server.
 
 * Wed Jun 5 2019 Bob Relyea <rrelyea@redhat.com> - 3.44.0-4
 - Fix certutil man page
