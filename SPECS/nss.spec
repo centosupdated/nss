@@ -168,6 +168,10 @@ Patch158: nss-sql-default-tests.patch
 Patch159: nss-disable-dc.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1648822
 Patch160: nss-3.53.1-remove-timing-tests.patch
+# https://bugzilla.redhat.com/show_bug.cgi?id=1884793
+Patch161: nss-3.53.1-no-small-primes.patch
+# Local patch: https://bugzilla.redhat.com/show_bug.cgi?id=1843417
+Patch162: nss-3.53-strict-proto-fix.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -280,6 +284,8 @@ pushd nss
 %patch158 -p1 -R -b .sql-default-tests
 %patch159 -p1 -b .dc
 %patch160 -p1 -b .remove-timing-tests
+%patch161 -p1 -b .no-small-primes
+%patch162 -p1 -b .strict-proto-fix
 popd
 
 #########################################################
@@ -892,6 +898,15 @@ fi
 
 
 %changelog
+* Thu Nov  5 2020 Johnny Hughes <johnny@centos.org> - 3.53.1-3
+- much thanks to both Tuomo Soini (foobar.fi) and Pat Riehecky (scientificlinux.org)
+  for finding the fix to these issues 
+* Fri Oct  2 2020 Tuomo Soini <tis@foobar.fi> - 3.53.1-3
+- Fix tests by updating PayPalEE.cert to valid one
+- Fix tests to expect small primes failing rhbz#1884793
+- Fix Cannot compile code with nss headers and -Werror=strict-prototypes
+  rhbz#1885321
+
 * Sat Aug  1 2020 Daiki Ueno <dueno@redhat.com> - 3.53.1-3
 - Disable dh timing test because it's unreliable on s390 (from Bob Relyea)
 - Explicitly enable upgradedb/sharedb test cycles
