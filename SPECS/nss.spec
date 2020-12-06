@@ -9,7 +9,7 @@
 # The timestamp of our downstream manual pages, e.g., nss-config.1
 %global manual_date "Nov 13 2013"
 
-%bcond_without tests
+%bcond_with tests
 
 # Produce .chk files for the final stripped binaries
 #
