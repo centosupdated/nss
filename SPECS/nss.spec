@@ -46,7 +46,7 @@ rpm.define(string.format("nss_release_tag NSS_%s_RTM",
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          11%{?dist}
+Release:          17%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Requires:         nspr >= %{nspr_version}
@@ -93,6 +93,7 @@ Source26:         key4.db.xml
 Source27:         secmod.db.xml
 Source28:         nss-p11-kit.config
 Source29:         nss-softokn-cavs-1.0.tar.gz
+Source30:         PayPalEE.cert
 
 # To inject hardening flags for DSO
 Patch1:           nss-dso-ldflags.patch
@@ -141,6 +142,32 @@ Patch225:         nss-3.53-fix-private_key_mac.patch
 Patch226:	  nss-disable-dc.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1648822
 Patch227:	  nss-3.53.1-remove-timing-tests.patch
+
+Patch228:         nss-3.53.1-cmac-kdf-selftests.patch
+Patch229:         nss-3.53.1-measure-fix.patch
+Patch230:         nss-3.53.1-no-small-primes.patch
+Patch231:         nss-3.53.1-no-small-primes-tests.patch
+
+#Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1666891
+Patch232:         nss-3.53.1-oaep-api.patch
+
+#Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1670835
+Patch233:         nss-3.53.1-enable-disable-policy.patch
+# not everything in that patch is appropriate for rhel8 since it requires
+# changes to the policy generator to wind up with a working system
+Patch234:         nss-3.53.1-revert_rhel8_unsafe_policy_change.patch
+
+#Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1636771
+# CVE-2020-12403
+Patch235:          nss-3.53.1-chacha-len.patch
+Patch236:          nss-3.53.1-chacha-multi.patch
+# CVE-2020-12400
+# CVE-2020-6829
+Patch237:          nss-3.53.1-constant-time-p384.patch
+Patch238:          nss-3.53.1-constant-time-p521.patch
+
+# IKE fix
+Patch239:          nss-3.53.1-ike-app-b-fix.patch
 
 # For compatibility reasons, we stick with the old PKCS #11 2.40
 # definition of CK_GCM_PARAMS:
@@ -286,6 +313,8 @@ popd
 # https://bugzilla.redhat.com/show_bug.cgi?id=1247353
 find nss/lib/libpkix -perm /u+x -type f -exec chmod -x {} \;
 
+#update paypal cert (git binary patches don't work with autopatch)
+cp %{SOURCE30} nss/tests/libpkix/certs/
 
 %build
 
@@ -919,6 +948,33 @@ update-crypto-policies --no-reload &> /dev/null || :
 
 
 %changelog
+* Thu Dec 3 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-17
+- Fix various corner cases with ike v1 app b support.
+
+* Thu Nov 19 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-16
+- Fix the following CVE
+- CVE-2020-12403 chacha-poly issues
+- CVE-2020-12400 constant time ECC.
+- CVE-2020-6829  constant time ECC.
+
+* Wed Nov 4 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-15
+- Revert some policy changes the generate ABI runtime issues.
+
+* Thu Oct 29 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-14
+- Add support for enable/disable in policy. Now if your policy
+  file has disallow=x enable=y it will act just like our other 
+  libraries.
+
+* Mon Oct 26 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-13
+- Add OAEP interface so applications can wrap keys with RSA-OAEP
+  rather than RSA-PKCS-1.
+
+* Mon Oct 19 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-12
+- fips need to reject small primes even if they are approved
+- code to autodetect whether or not to use the cache needs to do so
+  in a way that doesn't mess with filesystem negative file caching.
+- add kdf selftests
+
 * Thu Jul 30 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-11
 - Fix issue with upgradedb where upgradedb expects standard to
   generate dbm databases, not sql databases (default in RHEL8)
