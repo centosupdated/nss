@@ -1,5 +1,5 @@
-%global nspr_version 4.21.0
-%global nss_version 3.44.0
+%global nspr_version 4.25.0
+%global nss_version 3.53.1
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global saved_files_dir %{_libdir}/nss/saved
 %global dracutlibdir %{_prefix}/lib/dracut
@@ -46,7 +46,7 @@ rpm.define(string.format("nss_release_tag NSS_%s_RTM",
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          15%{?dist}
+Release:          17%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Requires:         nspr >= %{nspr_version}
@@ -55,7 +55,7 @@ Requires:         nss-util >= %{nss_version}
 Requires:         nss-softokn%{_isa} >= %{nss_version}
 Requires:         nss-system-init
 Requires:         p11-kit-trust
-Requires:         crypto-policies
+Requires:         /usr/bin/update-crypto-policies
 BuildRequires:    nspr-devel >= %{nspr_version}
 # for shlibsign
 BuildRequires:    nss-softokn
@@ -93,13 +93,12 @@ Source26:         key4.db.xml
 Source27:         secmod.db.xml
 Source28:         nss-p11-kit.config
 Source29:         nss-softokn-cavs-1.0.tar.gz
+Source30:         PayPalEE.cert
 
 # To inject hardening flags for DSO
 Patch1:           nss-dso-ldflags.patch
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=617723
 Patch2:           nss-539183.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1549382
-Patch3:           nss-module-leak.patch
 # This patch uses the GCC -iquote option documented at
 # http://gcc.gnu.org/onlinedocs/gcc/Directory-Options.html#Directory-Options
 # to give the in-tree headers a higher priority over the system headers,
@@ -112,52 +111,71 @@ Patch3:           nss-module-leak.patch
 # Once the buildroot aha been bootstrapped the patch may be removed
 # but it doesn't hurt to keep it.
 Patch4:           iquote.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1552767
-Patch5:           nss-skip-tls13-fips.patch
-# TLS 1.3 currently doesn't work under FIPS mode:
-# https://bugzilla.redhat.com/show_bug.cgi?id=1710372
-Patch6:           nss-fips-disable-tls13.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1552208
-Patch7:           nss-disable-pkcs1-sigalgs-tls13.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1553443
-Patch8:           nss-post-handshake-auth-with-tickets.patch
 # To revert the change in:
 # https://bugzilla.mozilla.org/show_bug.cgi?id=818686
 Patch9:		  nss-sysinit-userdb.patch
 # Disable nss-sysinit test which is sorely to test the above change
 Patch10:	  nss-skip-sysinit-gtests.patch
-# Upstream patch didn't make 3.44
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1546229
-Patch200:         nss-ike-patch.patch
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1546477
-Patch201:         nss-softokn-fips-update.patch
 # Local patch for TLS_ECDHE_{ECDSA|RSA}_WITH_3DES_EDE_CBC_SHA ciphers
 Patch58:          rhbz1185708-enable-ecc-3des-ciphers-by-default.patch
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1473806
-Patch202:         nss-8-fix-public-key-from-priv.patch
-Patch204:         nss-8-add-ipsec-usage-to-manpage.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1560329
-Patch205:         nss-drbg-continuous.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1559906
-Patch206:         nss-fipstest-tls12-prf.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1554336
-Patch210:         nss-mpi-loop.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1540541
-Patch211:         nss-leading-zero.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1515342
-Patch212:         nss-input-check.patch
+# This patch has a minor conflict with the upstream version:
+# off-by-one in sftk_ike1_appendix_b_prf is not fixed, gtests are not
+# upstreamed:
 Patch213:         nss-3.44-missing-softokn-kdf.patch
-Patch214:         nss-3.44-cmac.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1566131
-Patch215:         nss-3.44-ske-policy.patch
-Patch216:         nss-3.44-kbkdf.patch
-Patch217:         nss-3.44-kbkdf-update.patch
-Patch218:         nss-3.44-encrypt-update.patch
 Patch219:         nss-3.44-kbkdf-coverity.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1611209
-Patch220:         nss-3.44-fix-swapped-cmac.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1610687
-Patch221:         nss-3.44-fix-cmac-alignment-crash.patch
+# To revert the upstream change that causes erroneous SHA-2
+# calculation with older gcc:
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1613238
+Patch220:         nss-sha2-ppc.patch
+# Local patch: disable MD5 (also MD2 and MD4) completely
+# https://bugzilla.redhat.com/show_bug.cgi?id=1849938
+Patch221:         nss-disable-md5.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1646324
+Patch222:         nss-rsa-pkcs1-sigalgs.patch
+# Local patch: https://bugzilla.redhat.com/show_bug.cgi?id=1843417
+Patch223:	  nss-3.53-strict-proto-fix.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1648822
+Patch224:         nss-3.53.1-diffie_hellman_checks.patch
+# no upsteam bug yet
+Patch225:         nss-3.53-fix-private_key_mac.patch
+# Local patch: disable Delegated Credentials
+Patch226:	  nss-disable-dc.patch
+# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1648822
+Patch227:	  nss-3.53.1-remove-timing-tests.patch
+
+Patch228:         nss-3.53.1-cmac-kdf-selftests.patch
+Patch229:         nss-3.53.1-measure-fix.patch
+Patch230:         nss-3.53.1-no-small-primes.patch
+Patch231:         nss-3.53.1-no-small-primes-tests.patch
+
+#Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1666891
+Patch232:         nss-3.53.1-oaep-api.patch
+
+#Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1670835
+Patch233:         nss-3.53.1-enable-disable-policy.patch
+# not everything in that patch is appropriate for rhel8 since it requires
+# changes to the policy generator to wind up with a working system
+Patch234:         nss-3.53.1-revert_rhel8_unsafe_policy_change.patch
+
+#Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1636771
+# CVE-2020-12403
+Patch235:          nss-3.53.1-chacha-len.patch
+Patch236:          nss-3.53.1-chacha-multi.patch
+# CVE-2020-12400
+# CVE-2020-6829
+Patch237:          nss-3.53.1-constant-time-p384.patch
+Patch238:          nss-3.53.1-constant-time-p521.patch
+
+# IKE fix
+Patch239:          nss-3.53.1-ike-app-b-fix.patch
+
+# For compatibility reasons, we stick with the old PKCS #11 2.40
+# definition of CK_GCM_PARAMS:
+%if 0%{?fedora} < 34
+%if 0%{?rhel} < 9
+Patch20:          nss-gcm-param-default-pkcs11v2.patch
+%endif
+%endif
 
 
 %description
@@ -186,7 +204,7 @@ Summary:          System NSS Initialization
 # providing nss-system-init without version so that it can
 # be replaced by a better one, e.g. supplied by the os vendor
 Provides:         nss-system-init
-Requires:         nss = %{version}-%{release}
+Requires:         nss%{?_isa} = %{version}-%{release}
 Requires(post):   coreutils, sed
 
 %description sysinit
@@ -295,6 +313,8 @@ popd
 # https://bugzilla.redhat.com/show_bug.cgi?id=1247353
 find nss/lib/libpkix -perm /u+x -type f -exec chmod -x {} \;
 
+#update paypal cert (git binary patches don't work with autopatch)
+cp %{SOURCE30} nss/tests/libpkix/certs/
 
 %build
 
@@ -343,17 +363,14 @@ export USE_64=1
 %endif
 %endif
 
-##### phase 2: build the rest of nss
-make -C ./nss/coreconf
-make -C ./nss/lib/dbm
-
 # Set the policy file location
 # if set NSS will always check for the policy file and load if it exists
 export POLICY_FILE="nss.config"
 # location of the policy file
 export POLICY_PATH="/etc/crypto-policies/back-ends"
 
-make -C ./nss
+%{__make} -C ./nss all
+%{__make} -C ./nss latest
 
 # build the man pages clean
 pushd ./nss/doc
@@ -527,7 +544,9 @@ pushd nss/tests
 # all.sh is the test suite script
 
 #  don't need to run all the tests when testing packaging
-#  nss_cycles: standard pkix upgradedb sharedb
+export NSS_DEFAULT_DB_TYPE=dbm  #in RHEL 8, the default db is sql, but we want
+                                # standard to test dbm, or upgradedb will fail
+%define nss_cycles "standard pkix upgradedb sharedb"
 #  the full list from all.sh is:
 #  "cipher lowhash libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains ec gtests ssl_gtests"
 %define nss_tests "libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains ec gtests ssl_gtests"
@@ -674,10 +693,7 @@ install -p -m 644 %{SOURCE28} $RPM_BUILD_ROOT/%{_sysconfdir}/crypto-policies/loc
 # from previous versions of nss.spec
 /usr/bin/setup-nsssysinit.sh on
 
-%post
-update-crypto-policies --no-reload &> /dev/null || :
-
-%postun
+%posttrans
 update-crypto-policies --no-reload &> /dev/null || :
 
 
@@ -932,6 +948,74 @@ update-crypto-policies --no-reload &> /dev/null || :
 
 
 %changelog
+* Thu Dec 3 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-17
+- Fix various corner cases with ike v1 app b support.
+
+* Thu Nov 19 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-16
+- Fix the following CVE
+- CVE-2020-12403 chacha-poly issues
+- CVE-2020-12400 constant time ECC.
+- CVE-2020-6829  constant time ECC.
+
+* Wed Nov 4 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-15
+- Revert some policy changes the generate ABI runtime issues.
+
+* Thu Oct 29 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-14
+- Add support for enable/disable in policy. Now if your policy
+  file has disallow=x enable=y it will act just like our other 
+  libraries.
+
+* Mon Oct 26 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-13
+- Add OAEP interface so applications can wrap keys with RSA-OAEP
+  rather than RSA-PKCS-1.
+
+* Mon Oct 19 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-12
+- fips need to reject small primes even if they are approved
+- code to autodetect whether or not to use the cache needs to do so
+  in a way that doesn't mess with filesystem negative file caching.
+- add kdf selftests
+
+* Thu Jul 30 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-11
+- Fix issue with upgradedb where upgradedb expects standard to
+  generate dbm databases, not sql databases (default in RHEL8)
+
+* Thu Jul 30 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-10
+- Disable dh timing test because it's unreliable on s390
+
+* Thu Jul 30 2020 Daiki Ueno <dueno@redhat.com> - 3.53.1-9
+- Explicitly enable upgradedb/sharedb test cycles
+
+* Wed Jul 29 2020 Daiki Ueno <dueno@redhat.com> - 3.53.1-8
+- Disable Delegated Credentials for TLS
+
+* Fri Jul 24 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-7
+- Fix attribute decryption issue where the private key components
+  integrity check on private attributes where not being checked.
+
+* Mon Jul 13 2020 Daiki Ueno <dueno@redhat.com> - 3.53.1-6
+- Update nss-rsa-pkcs1-sigalgs.patch to the upstream version
+
+* Sat Jul 11 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-5
+- Include required checks for dh and ecdh key generation in FIPS mode.
+
+* Wed Jul 8 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-4
+- Add better checks for dh derive operations in FIPS mode.
+
+* Thu Jun 25 2020 Daiki Ueno <dueno@redhat.com> - 3.53.1-3
+- Disable NSS_HASH_ALG_SUPPORT as well for MD5 (#1849938)
+- Adjust for update-crypto-policies packaging change (#1848649)
+- Fix compilation with -Werror=strict-prototypes (#1843417)
+
+* Wed Jun 24 2020 Daiki Ueno <dueno@redhat.com> - 3.53.1-2
+- Fix regression in MD5 disablement (#1849938)
+- Include rsa_pkcs1_* in signature_algorithms extension (#1847945)
+
+* Mon Jun 22 2020 Daiki Ueno <dueno@redhat.com> - 3.53.1-1
+- Update to NSS 3.53.1
+
+* Sat Jun  6 2020 Daiki Ueno <dueno@redhat.com> - 3.53.0-1
+- Update to NSS 3.53
+
 * Fri Jan 31 2020 Bob Relyea <rrelyea@redhat.com> - 3.44.0-15
 - Fix swapped CMAC PKCS #11 values.
 - Fix data alignment crash in CMAC.

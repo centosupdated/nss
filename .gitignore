@@ -1,3 +1,4 @@
+SOURCES/PayPalEE.cert
 SOURCES/blank-cert8.db
 SOURCES/blank-cert9.db
 SOURCES/blank-key3.db
@@ -7,7 +8,7 @@ SOURCES/cert8.db.xml
 SOURCES/cert9.db.xml
 SOURCES/key3.db.xml
 SOURCES/key4.db.xml
-SOURCES/nss-3.44.tar.gz
+SOURCES/nss-3.53.1.tar.gz
 SOURCES/nss-config.xml
 SOURCES/nss-softokn-cavs-1.0.tar.gz
 SOURCES/secmod.db.xml
