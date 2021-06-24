@@ -4,5 +4,4 @@ SOURCES/blank-cert9.db
 SOURCES/blank-key3.db
 SOURCES/blank-key4.db
 SOURCES/blank-secmod.db
-SOURCES/nss-3.66.tar.gz
-SOURCES/nss-softokn-cavs-1.0.tar.gz
+SOURCES/nss-3.67.tar.gz

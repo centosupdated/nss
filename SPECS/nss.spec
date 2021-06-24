@@ -1,6 +1,6 @@
 %global nspr_build_version 4.25.0
 %global nspr_version 4.25.0
-%global nss_version 3.66.0
+%global nss_version 3.67.0
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global saved_files_dir %{_libdir}/nss/saved
 %global dracutlibdir %{_prefix}/lib/dracut
@@ -93,7 +93,6 @@ Source25:         key3.db.xml
 Source26:         key4.db.xml
 Source27:         secmod.db.xml
 Source28:         nss-p11-kit.config
-Source29:         nss-softokn-cavs-1.0.tar.gz
 Source30:         PayPalEE.cert
 
 # To inject hardening flags for DSO
@@ -150,8 +149,10 @@ Patch225:         nss-3.53-fix-private_key_mac.patch
 Patch229:         nss-3.53.1-measure-fix.patch
 # no upstream bug yet
 Patch230:         nss-3.66-no-small-primes.patch
-#
-Patch231:         nss-3.66-ppcle-fix.patch
+# no upstream bug yet
+Patch232:         nss-3.66-fix-gtest-parsing.patch
+# no upstream bug yet
+Patch233:         nss-3.67-fix-coverity-issues.patch
 
 
 %description
@@ -280,7 +281,7 @@ Header and library files for doing development with Network Security Services.
 
 
 %prep
-%autosetup -N -n %{name}-%{nss_archive_version} -a 29
+%autosetup -N -n %{name}-%{nss_archive_version}
 pushd nss
 %autopatch -p1
 popd
@@ -924,6 +925,12 @@ update-crypto-policies --no-reload &> /dev/null || :
 
 
 %changelog
+* Fri Jun 18 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-2
+- Fix coverity issues
+
+* Thu Jun 17 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-1
+- Rebase to NSS 3.67
+
 * Tue Jun 15 2021 Bob Relyea <rrelyea@redhat.com> - 3.66.0-2
 - Restore old pkcs12 defaults.
 
