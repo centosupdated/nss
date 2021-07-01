@@ -47,7 +47,7 @@ rpm.define(string.format("nss_release_tag NSS_%s_RTM",
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          2%{?dist}
+Release:          4%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Requires:         nspr >= %{nspr_version}
@@ -153,6 +153,8 @@ Patch230:         nss-3.66-no-small-primes.patch
 Patch232:         nss-3.66-fix-gtest-parsing.patch
 # no upstream bug yet
 Patch233:         nss-3.67-fix-coverity-issues.patch
+# no upstream bug yet
+Patch234:         nss-3.67-fix-sdb-timeout.patch
 
 
 %description
@@ -925,6 +927,14 @@ update-crypto-policies --no-reload &> /dev/null || :
 
 
 %changelog
+* Tue Jun 29 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-4
+- Better fix for the sdb timeout. The issue wasn't a race, it was
+  the sqlite timeout waiting to begin a transaction under heavy
+  thread usage.
+
+* Mon Jun 28 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-3
+- Fix sdb race condition
+
 * Fri Jun 18 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-2
 - Fix coverity issues
 
