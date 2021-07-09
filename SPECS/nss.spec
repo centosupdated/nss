@@ -47,7 +47,7 @@ rpm.define(string.format("nss_release_tag NSS_%s_RTM",
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          4%{?dist}
+Release:          6%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Requires:         nspr >= %{nspr_version}
@@ -144,7 +144,7 @@ Patch50:          nss-3.66-restore-old-pkcs12-default.patch
 # Need upstream bug
 Patch219:         nss-3.44-kbkdf-coverity.patch
 # no upsteam bug yet
-Patch225:         nss-3.53-fix-private_key_mac.patch
+Patch225:         nss-3.67-fix-private-key-mac.patch
 # no upstream bug yet
 Patch229:         nss-3.53.1-measure-fix.patch
 # no upstream bug yet
@@ -155,7 +155,8 @@ Patch232:         nss-3.66-fix-gtest-parsing.patch
 Patch233:         nss-3.67-fix-coverity-issues.patch
 # no upstream bug yet
 Patch234:         nss-3.67-fix-sdb-timeout.patch
-
+# no upstream bug yet
+Patch235:         nss-3.67-fix-ssl-alerts.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -927,6 +928,13 @@ update-crypto-policies --no-reload &> /dev/null || :
 
 
 %changelog
+* Tue Jul 6 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-6
+- Fix ssl alert issue
+
+* Thu Jul 1 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-5
+- Fix issue with reading databases that were updated using
+  unpatched versions of nss
+
 * Tue Jun 29 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-4
 - Better fix for the sdb timeout. The issue wasn't a race, it was
   the sqlite timeout waiting to begin a transaction under heavy
