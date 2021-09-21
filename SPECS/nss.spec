@@ -1,5 +1,6 @@
+%global nspr_build_version 4.25.0
 %global nspr_version 4.25.0
-%global nss_version 3.53.1
+%global nss_version 3.67.0
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global saved_files_dir %{_libdir}/nss/saved
 %global dracutlibdir %{_prefix}/lib/dracut
@@ -46,7 +47,7 @@ rpm.define(string.format("nss_release_tag NSS_%s_RTM",
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          17%{?dist}
+Release:          6%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Requires:         nspr >= %{nspr_version}
@@ -56,7 +57,7 @@ Requires:         nss-softokn%{_isa} >= %{nss_version}
 Requires:         nss-system-init
 Requires:         p11-kit-trust
 Requires:         /usr/bin/update-crypto-policies
-BuildRequires:    nspr-devel >= %{nspr_version}
+BuildRequires:    nspr-devel >= %{nspr_build_version}
 # for shlibsign
 BuildRequires:    nss-softokn
 BuildRequires:    sqlite-devel
@@ -92,7 +93,6 @@ Source25:         key3.db.xml
 Source26:         key4.db.xml
 Source27:         secmod.db.xml
 Source28:         nss-p11-kit.config
-Source29:         nss-softokn-cavs-1.0.tar.gz
 Source30:         PayPalEE.cert
 
 # To inject hardening flags for DSO
@@ -114,60 +114,8 @@ Patch4:           iquote.patch
 # To revert the change in:
 # https://bugzilla.mozilla.org/show_bug.cgi?id=818686
 Patch9:		  nss-sysinit-userdb.patch
-# Disable nss-sysinit test which is sorely to test the above change
+# Disable nss-sysinit test which is solely to test the above change
 Patch10:	  nss-skip-sysinit-gtests.patch
-# Local patch for TLS_ECDHE_{ECDSA|RSA}_WITH_3DES_EDE_CBC_SHA ciphers
-Patch58:          rhbz1185708-enable-ecc-3des-ciphers-by-default.patch
-# This patch has a minor conflict with the upstream version:
-# off-by-one in sftk_ike1_appendix_b_prf is not fixed, gtests are not
-# upstreamed:
-Patch213:         nss-3.44-missing-softokn-kdf.patch
-Patch219:         nss-3.44-kbkdf-coverity.patch
-# To revert the upstream change that causes erroneous SHA-2
-# calculation with older gcc:
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1613238
-Patch220:         nss-sha2-ppc.patch
-# Local patch: disable MD5 (also MD2 and MD4) completely
-# https://bugzilla.redhat.com/show_bug.cgi?id=1849938
-Patch221:         nss-disable-md5.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1646324
-Patch222:         nss-rsa-pkcs1-sigalgs.patch
-# Local patch: https://bugzilla.redhat.com/show_bug.cgi?id=1843417
-Patch223:	  nss-3.53-strict-proto-fix.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1648822
-Patch224:         nss-3.53.1-diffie_hellman_checks.patch
-# no upsteam bug yet
-Patch225:         nss-3.53-fix-private_key_mac.patch
-# Local patch: disable Delegated Credentials
-Patch226:	  nss-disable-dc.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1648822
-Patch227:	  nss-3.53.1-remove-timing-tests.patch
-
-Patch228:         nss-3.53.1-cmac-kdf-selftests.patch
-Patch229:         nss-3.53.1-measure-fix.patch
-Patch230:         nss-3.53.1-no-small-primes.patch
-Patch231:         nss-3.53.1-no-small-primes-tests.patch
-
-#Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1666891
-Patch232:         nss-3.53.1-oaep-api.patch
-
-#Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1670835
-Patch233:         nss-3.53.1-enable-disable-policy.patch
-# not everything in that patch is appropriate for rhel8 since it requires
-# changes to the policy generator to wind up with a working system
-Patch234:         nss-3.53.1-revert_rhel8_unsafe_policy_change.patch
-
-#Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1636771
-# CVE-2020-12403
-Patch235:          nss-3.53.1-chacha-len.patch
-Patch236:          nss-3.53.1-chacha-multi.patch
-# CVE-2020-12400
-# CVE-2020-6829
-Patch237:          nss-3.53.1-constant-time-p384.patch
-Patch238:          nss-3.53.1-constant-time-p521.patch
-
-# IKE fix
-Patch239:          nss-3.53.1-ike-app-b-fix.patch
 
 # For compatibility reasons, we stick with the old PKCS #11 2.40
 # definition of CK_GCM_PARAMS:
@@ -176,7 +124,39 @@ Patch239:          nss-3.53.1-ike-app-b-fix.patch
 Patch20:          nss-gcm-param-default-pkcs11v2.patch
 %endif
 %endif
+# Local patch: disable MD5 (also MD2 and MD4) completely
+# https://bugzilla.redhat.com/show_bug.cgi?id=1849938
+Patch25:         nss-disable-md5.patch
+# Local patch for TLS_ECDHE_{ECDSA|RSA}_WITH_3DES_EDE_CBC_SHA ciphers
+Patch30:          rhbz1185708-enable-ecc-3des-ciphers-by-default.patch
+# Local patch: disable Delegated Credentials
+Patch35:	  nss-disable-dc.patch
+# Local patch: ignore rsa, rsa-pss, ecdsa policies until crypto-policies
+# is updated.
+Patch40:          nss-3.66-disable-signature-policies.patch
+# Local patch: disable tests that require external reference so brew completes
+Patch45:          nss-3.66-disable-external-host-test.patch
+# Local patch: restore old pkcs 12 defaults on old version of rhel
+Patch50:          nss-3.66-restore-old-pkcs12-default.patch
 
+# Patches that should be upstreamed, and (hopefully) will disappear next
+# rebase
+# Need upstream bug
+Patch219:         nss-3.44-kbkdf-coverity.patch
+# no upsteam bug yet
+Patch225:         nss-3.67-fix-private-key-mac.patch
+# no upstream bug yet
+Patch229:         nss-3.53.1-measure-fix.patch
+# no upstream bug yet
+Patch230:         nss-3.66-no-small-primes.patch
+# no upstream bug yet
+Patch232:         nss-3.66-fix-gtest-parsing.patch
+# no upstream bug yet
+Patch233:         nss-3.67-fix-coverity-issues.patch
+# no upstream bug yet
+Patch234:         nss-3.67-fix-sdb-timeout.patch
+# no upstream bug yet
+Patch235:         nss-3.67-fix-ssl-alerts.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -297,15 +277,14 @@ Requires:         nss-softokn-freebl-devel%{?_isa} = %{version}-%{release}
 Requires:         nspr-devel >= %{nspr_version}
 Requires:         nss-util-devel >= %{version}-%{release}
 Requires:         pkgconfig
-BuildRequires:    nspr-devel >= %{nspr_version}
+BuildRequires:    nspr-devel >= %{nspr_build_version}
 
 %description softokn-devel
 Header and library files for doing development with Network Security Services.
 
 
 %prep
-#autosetup -N -S quilt -n %{name}-%{nss_archive_version}
-%autosetup -N -n %{name}-%{nss_archive_version} -a 29
+%autosetup -N -n %{name}-%{nss_archive_version}
 pushd nss
 %autopatch -p1
 popd
@@ -546,7 +525,7 @@ pushd nss/tests
 #  don't need to run all the tests when testing packaging
 export NSS_DEFAULT_DB_TYPE=dbm  #in RHEL 8, the default db is sql, but we want
                                 # standard to test dbm, or upgradedb will fail
-%define nss_cycles "standard pkix upgradedb sharedb"
+%define nss_cycles "standard pkix upgradedb sharedb threadunsafe"
 #  the full list from all.sh is:
 #  "cipher lowhash libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains ec gtests ssl_gtests"
 %define nss_tests "libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains ec gtests ssl_gtests"
@@ -804,6 +783,7 @@ update-crypto-policies --no-reload &> /dev/null || :
 %{_includedir}/nss3/p12plcy.h
 %{_includedir}/nss3/p12t.h
 %{_includedir}/nss3/pk11func.h
+%{_includedir}/nss3/pk11hpke.h
 %{_includedir}/nss3/pk11pqg.h
 %{_includedir}/nss3/pk11priv.h
 %{_includedir}/nss3/pk11pub.h
@@ -948,6 +928,37 @@ update-crypto-policies --no-reload &> /dev/null || :
 
 
 %changelog
+* Tue Jul 6 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-6
+- Fix ssl alert issue
+
+* Thu Jul 1 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-5
+- Fix issue with reading databases that were updated using
+  unpatched versions of nss
+
+* Tue Jun 29 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-4
+- Better fix for the sdb timeout. The issue wasn't a race, it was
+  the sqlite timeout waiting to begin a transaction under heavy
+  thread usage.
+
+* Mon Jun 28 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-3
+- Fix sdb race condition
+
+* Fri Jun 18 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-2
+- Fix coverity issues
+
+* Thu Jun 17 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-1
+- Rebase to NSS 3.67
+
+* Tue Jun 15 2021 Bob Relyea <rrelyea@redhat.com> - 3.66.0-2
+- Restore old pkcs12 defaults.
+
+* Mon Jun 14 2021 Bob Relyea <rrelyea@redhat.com> - 3.66.0-1.1
+- build nss for older nspr so we can pass gating with
+  the new nspr in the build root
+
+* Wed Jun 2 2021 Bob Relyea <rrelyea@redhat.com> - 3.66.0-1
+- Rebase to NSS 3.66
+
 * Thu Dec 3 2020 Bob Relyea <rrelyea@redhat.com> - 3.53.1-17
 - Fix various corner cases with ike v1 app b support.
 
