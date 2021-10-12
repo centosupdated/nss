@@ -1,6 +1,6 @@
-diff -up nss/cmd/Makefile.skipthem nss/cmd/Makefile
---- nss/cmd/Makefile.skipthem	2020-06-17 00:50:59.000000000 +0200
-+++ nss/cmd/Makefile	2020-07-28 16:39:14.398475287 +0200
+diff -up ./cmd/Makefile.skipthem ./cmd/Makefile
+--- ./cmd/Makefile.skipthem	2021-05-28 02:50:43.000000000 -0700
++++ ./cmd/Makefile	2021-06-03 15:16:36.015186252 -0700
 @@ -19,7 +19,11 @@ BLTEST_SRCDIR =
  ECPERF_SRCDIR =
  FREEBL_ECTEST_SRCDIR =
@@ -13,13 +13,14 @@ diff -up nss/cmd/Makefile.skipthem nss/cmd/Makefile
  else
  BLTEST_SRCDIR = bltest
  ECPERF_SRCDIR = ecperf
-diff -up nss/cmd/shlibsign/Makefile.skipthem nss/cmd/shlibsign/Makefile
---- nss/cmd/shlibsign/Makefile.skipthem	2020-07-28 16:39:58.263169490 +0200
-+++ nss/cmd/shlibsign/Makefile	2020-07-28 16:40:04.485126117 +0200
-@@ -94,6 +94,3 @@ else
- 	$(call core_abspath,$(NSPR_LIB_DIR)) $(call core_abspath,$<)
+diff -up ./cmd/shlibsign/Makefile.skipthem ./cmd/shlibsign/Makefile
+--- ./cmd/shlibsign/Makefile.skipthem	2021-06-03 15:16:36.015186252 -0700
++++ ./cmd/shlibsign/Makefile	2021-06-03 15:18:49.494720335 -0700
+@@ -95,7 +95,3 @@ else
      endif
  endif
--
+ 
 -libs: install
+-ifdef CHECKLOC
 -	$(MAKE) $(CHECKLOC)
+-endif

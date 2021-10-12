@@ -1,14 +1,14 @@
-%global nspr_version 4.25.0
-%global nss_util_version 3.53.1
+%global nspr_version 4.31.0
+%global nss_util_version 3.67.0
 %global nss_util_build -1
 # adjust to the version that gets submitted for FIPS validation
-%global nss_softokn_fips_version 3.53.1
-%global nss_softokn_version 3.53.1
 # Attention: Separate softokn versions for build and runtime.
-%global runtime_required_softokn_build_version -2
+%global nss_softokn_version 3.67.0
+%global runtime_required_softokn_build_version -1
 # Building NSS doesn't require the same version of softokn built for runtime.
+%global nss_softokn_build_version 3.53.1
 %global build_required_softokn_build_version -2
-%global nss_version 3.53.1
+%global nss_version 3.67.0
 
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global allTools "certutil cmsutil crlutil derdump modutil nss-policy-check pk12util pp signtool signver ssltap vfychain vfyserv"
@@ -41,7 +41,7 @@ rpm.define(string.format("nss_archive_version %s",
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          7%{?dist}
+Release:          3%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -56,7 +56,7 @@ BuildRoot:        %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)
 BuildRequires:    nspr-devel >= %{nspr_version}
 # TODO: revert to same version as nss once we are done with the merge
 # Using '>=' but on RHEL the requires should be '='
-BuildRequires:    nss-softokn-devel >= %{nss_softokn_version}%{build_required_softokn_build_version}
+BuildRequires:    nss-softokn-devel >= %{nss_softokn_build_version}%{build_required_softokn_build_version}
 BuildRequires:    nss-util-devel >= %{nss_util_version}%{nss_util_build}
 BuildRequires:    sqlite-devel
 BuildRequires:    zlib-devel
@@ -135,6 +135,8 @@ Patch108: nss-sni-c-v-fix.patch
 Patch123: nss-skip-util-gtest.patch
 Patch126: nss-reorder-cipher-suites.patch
 Patch127: nss-disable-cipher-suites.patch
+# revert sql man page changes
+Patch128: nss-3.67-revert-sql-manage-change.patch
 Patch130: nss-reorder-cipher-suites-gtests.patch
 # To revert the change in:
 # https://bugzilla.mozilla.org/show_bug.cgi?id=1377940
@@ -155,10 +157,6 @@ Patch150: nss-ssl2-compatible-client-hello.patch
 # For backward compatibility: make -V "ssl3:" continue working, while
 # the minimum version is clamped to tls1.0
 Patch152: nss-version-range-set.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1646324
-Patch154: nss-rsa-pkcs1-sigalgs.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1648822
-Patch155: nss-3.53.1-diffie_hellman_checks.patch
 # CAVS testing should be done in nss-softkn package
 Patch156: nss-skip-cavs-tests.patch
 # no upsteam bug yet
@@ -168,20 +166,26 @@ Patch157: nss-3.53-fix-private_key_mac.patch
 Patch158: nss-sql-default-tests.patch
 # Local patch: disable Delegated Credentials
 Patch159: nss-disable-dc.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1648822
-Patch160: nss-3.53.1-remove-timing-tests.patch
+# restore defaults when creating pkcs12 files
+Patch160:nss-3.66-restore-old-pkcs12-default.patch
+
+# patches that just need to be upstreamed
 # https://bugzilla.mozilla.org/show_bug.cgi?id=1662738
-Patch161: nss-3.53.1-no-small-primes.patch
-# No upstream bug yet. at least post NSS 3.63
-Patch162: nss-3.53.1-fix-deadlock-in-init-context.patch
-# CVE-2020-25648 https://bugzilla.mozilla.org/show_bug.cgi?id=1641480 
-Patch163: nss-3.53.1-tls-flood-CVE-2020-25648.patch
-# CVE-2020-25648 update https://bugzilla.mozilla.org/show_bug.cgi?id=1672703
-Patch164: nss-3.53.1-tls-flood-update.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1694392
-Patch165: nss-3.63-profile_fix.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=1643528
-Patch166: nss-3.53-strict-proto-fix.patch
+Patch200: nss-3.66-no-small-primes.patch
+# no bug number
+Patch201: nss-3.67-fix-sdb-timeout.patch
+# no bug number
+Patch202: nss-3.67-fix-ssl-alerts.patch
+# no bug number
+Patch203: nss-3.67-fix-pkcs12-policy.patch
+
+# disable tests that don't work with the  3.53 softoken
+# so builds can complete.
+Patch300: nss-3.66-no-combo-tests.patch
+
+# disable tests that don't work in the brew environment
+# because we can't reference external servers.
+Patch301: nss-3.66-disable-external-host-test.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -243,7 +247,7 @@ Requires:         nss-devel = %{version}-%{release}
 # TODO: revert to using nss_softokn_version once we are done with
 # the merge into to new rhel git repo
 # For RHEL we should have '=' instead of '>='
-Requires:         nss-softokn-freebl-devel >= %{nss_softokn_version}
+Requires:         nss-softokn-freebl-devel >= %{nss_softokn_build_version}
 
 %description pkcs11-devel
 Library files for developing PKCS #11 modules using basic NSS 
@@ -267,9 +271,9 @@ low level services.
 %patch16 -p0 -b .539183
 %patch40 -p0 -b .noocsptest
 %patch47 -p0 -b .templates
-%patch49 -p0 -b .skipthem
 %patch50 -p0 -b .iquote
 pushd nss
+%patch49 -p0 -b .skipthem
 %patch52 -p1 -b .disableSSL2libssl
 %patch53 -p1 -b .disableSSL2tests
 %patch56 -p1 -b .1026677_ignore_set_policy
@@ -289,19 +293,18 @@ pushd nss
 %patch149 -p1 -b .skip-sysinit-gtests
 %patch150 -p1 -b .ssl2hello
 %patch152 -p1 -b .version-range-set
-%patch154 -p1 -b .rsa-pkcs1-sigalgs
-%patch155 -p1 -b .dh-checks
 %patch156 -p1 -b .skip-cavs
 %patch157 -p1 -b .privkey-mac
-%patch158 -p1 -R -b .sql-default-tests
+%patch128 -R -p1 -b .sql-man-page
+%patch158 -p1 -b .sql-default-tests
 %patch159 -p1 -b .dc
-%patch160 -p1 -b .remove-timing-tests
-%patch161 -p1 -b .no-small-primes
-%patch162 -p1 -b .deadlock
-%patch163 -p1 -b .tls-flood
-%patch164 -p1 -b .tls-flood-update
-%patch165 -p1 -b .cko-profile
-%patch166 -p1 -b .strict-proto
+%patch160 -p1 -b .restore-pkcs12-defaults
+%patch200 -p1 -b .no-small-primes
+%patch201 -p1 -b .fix-sdb-timeout
+%patch202 -p1 -b .fix-ssl-alerts
+%patch203 -p1 -b .fix-pkcs12-policy
+%patch300 -p1 -b .oldsoft
+%patch301 -p1 -b .brew
 popd
 
 #########################################################
@@ -579,8 +582,13 @@ pushd ./nss/tests/
 #  don't need to run all the tests when testing packaging
 export NSS_DEFAULT_DB_TYPE=dbm  #in RHEL 7, the default db is sql, but we want
                                 # standard to test dbm, or upgradedb will fail
+%global nss_full_cycles "standard pkix upgradedb sharedb threadunsafe"
 %global nss_cycles "standard pkix upgradedb sharedb"
+%global nss_full_tests "libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains ec gtests ssl_gtests"
 %global nss_tests "libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains ec gtests ssl_gtests"
+%ifarch x86_64
+%global nss_cycles "standard pkix upgradedb sharedb threadunsafe"
+%endif
 #  nss_ssl_tests: crl bypass_normal normal_bypass normal_fips fips_normal iopr
 #  nss_ssl_run: cov auth stress
 #
@@ -589,12 +597,34 @@ export NSS_DEFAULT_DB_TYPE=dbm  #in RHEL 7, the default db is sql, but we want
 # global nss_ssl_tests "normal_fips"
 # global nss_ssl_run "cov auth"
 
-# Temporarily disabling ssl stress tests for s390
+# Temporarily disabling tests for s390
 %ifarch s390
 %global nss_ssl_run "cov auth"
+%global nss_tests "libpkix cert dbtests tools sdr crmf smime ocsp merge pkits ec gtests"
 %endif
+%ifarch s390x
+%global nss_ssl_run "cov auth"
+%global nss_tests "libpkix cert dbtests tools sdr crmf smime ocsp merge pkits ec gtests"
+%endif
+#  nss_ssl_tests: crl bypass_normal normal_bypass normal_fips fips_normal iopr
+soft=$(rpm -q nss-softokn)
+soft_minor=${soft:14:2}
+nss_soft=%{nss_softokn_version}
+nss_soft_minor=${nss_soft:2:2}
+export NSS_CYCLES=%{?nss_full_cycles}
+export NSS_TESTS=%{?nss_full_tests}
+export NSS_SSL_RUN=%{?nss_full_ssl_run}
+export NSS_SSL_TESTS=%{?nss_full_ssl_tests}
+if [ ${soft_minor} -lt ${nss_soft_minor} ]; then
+    export NSS_OLD_SOFTOKEN=1
+    export NSS_DISABLE_PPC_GHASH=1
+    export NSS_CYCLES=%{?nss_cycles}
+    export NSS_TESTS=%{?nss_tests}
+    export NSS_SSL_RUN=%{?nss_ssl_run}
+    export NSS_SSL_TESTS=%{?nss_ssl_tests}
+fi
 
-HOST=localhost DOMSUF=localdomain PORT=$MYRAND NSS_CYCLES=%{?nss_cycles} NSS_TESTS=%{?nss_tests} NSS_SSL_TESTS=%{?nss_ssl_tests} NSS_SSL_RUN=%{?nss_ssl_run} ./all.sh
+HOST=localhost DOMSUF=localdomain PORT=$MYRAND ./all.sh
 
 popd
 
@@ -875,6 +905,7 @@ fi
 %{_includedir}/nss3/p12plcy.h
 %{_includedir}/nss3/p12t.h
 %{_includedir}/nss3/pk11func.h
+%{_includedir}/nss3/pk11hpke.h
 %{_includedir}/nss3/pk11pqg.h
 %{_includedir}/nss3/pk11priv.h
 %{_includedir}/nss3/pk11pub.h
@@ -914,6 +945,23 @@ fi
 
 
 %changelog
+* Tue Sep 12 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-3
+- revert sql default language in man pages
+- fix SEC_PKCS12EnableCipher so python-nss tests will still work.
+
+* Wed Jul 7 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-2
+- fix sdb timeout issue
+- fix incorrect ssl alerts in Signature scheme processing
+
+* Tue Jun 22 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-1
+- Rebase to NSS 3.67
+
+* Tue Jun 15 2021 Bob Relyea <rrelyea@redhat.com> - 3.66.0-2
+- restore pkcs12 defaults
+
+* Thu Jun 03 2021 Bob Relyea <rrelyea@redhat.com> - 3.66.0-1
+- Rebase to NSS 3.66
+
 * Wed Mar 03 2021 Bob Relyea <rrelyea@redhat.com> - 3.53.1-7
 - Fix HSM load failure because of CKO_Profile
 - Allow builds with strict-proto
