@@ -41,7 +41,7 @@ rpm.define(string.format("nss_archive_version %s",
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          3%{?dist}
+Release:          4%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -187,6 +187,9 @@ Patch300: nss-3.66-no-combo-tests.patch
 # because we can't reference external servers.
 Patch301: nss-3.66-disable-external-host-test.patch
 
+Patch400: nss-3.67-cve-2021-43527.patch
+Patch401: nss-3.67-cve-2021-43527-test.patch
+
 %description
 Network Security Services (NSS) is a set of libraries designed to
 support cross-platform development of security-enabled client and
@@ -305,6 +308,8 @@ pushd nss
 %patch203 -p1 -b .fix-pkcs12-policy
 %patch300 -p1 -b .oldsoft
 %patch301 -p1 -b .brew
+%patch400 -p1 -b .cve-2021-43527
+%patch401 -p1 -b .cve-2021-43527-test
 popd
 
 #########################################################
@@ -945,7 +950,10 @@ fi
 
 
 %changelog
-* Tue Sep 12 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-3
+* Thu Nov 18 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-4
+- fix CVE-2021-43527
+
+* Tue Sep 14 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-3
 - revert sql default language in man pages
 - fix SEC_PKCS12EnableCipher so python-nss tests will still work.
 
