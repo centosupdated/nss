@@ -47,7 +47,7 @@ rpm.define(string.format("nss_release_tag NSS_%s_RTM",
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          6%{?dist}
+Release:          7%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Requires:         nspr >= %{nspr_version}
@@ -157,6 +157,10 @@ Patch233:         nss-3.67-fix-coverity-issues.patch
 Patch234:         nss-3.67-fix-sdb-timeout.patch
 # no upstream bug yet
 Patch235:         nss-3.67-fix-ssl-alerts.patch
+Patch300:         nss-3.67-cve-2021-43527.patch
+Patch301:         nss-3.67-cve-2021-43527-test.patch
+
+
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -928,6 +932,9 @@ update-crypto-policies --no-reload &> /dev/null || :
 
 
 %changelog
+* Thu Nov 18 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-7
+- Fix CVE 2021 43527
+
 * Tue Jul 6 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-6
 - Fix ssl alert issue
 
