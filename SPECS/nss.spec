@@ -4,9 +4,9 @@
 # - increment %%{nspr_version}, when updating the NSS part only
 # - put the nss_release number here next to nspr, as they both
 #   need to be updated on a given release
-%global nspr_release 2
-%global nss_release 13
-%global nss_version 3.67.0
+%global nss_release 2
+%global nspr_release %[%nss_release+2]
+%global nss_version 3.71.0
 # only need to update this as we added new
 # algorithms under nss policy control
 %global crypto_policies_version 20210118
@@ -111,7 +111,7 @@ Source100:        nspr-%{nspr_archive_version}.tar.gz
 Source101:        nspr-config.xml
 
 # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=617723
-Patch2:           nss-539183.patch
+Patch2:           nss-3.71-ipv6-fix.patch
 # This patch uses the GCC -iquote option documented at
 # http://gcc.gnu.org/onlinedocs/gcc/Directory-Options.html#Directory-Options
 # to give the in-tree headers a higher priority over the system headers,
@@ -125,8 +125,6 @@ Patch2:           nss-539183.patch
 # but it doesn't hurt to keep it.
 Patch4:           iquote.patch
 Patch12:          nss-signtool-format.patch
-# can drop this patch when the underlying btrfs/sqlite issue is solved
-Patch30:          nss-fedora-btrf-sql-hack.patch
 # connect our shared library to the build root loader flags (needed for -relro)
 Patch31:          nss-dso-ldflags.patch
 # keep RHEL 8 semantics of disabling md4 and md5 even if the env variable is set
@@ -137,22 +135,8 @@ Patch32:          nss-disable-md5.patch
 Patch33:          nss-no-dbm-man-page.patch
 %endif
 
-# Patches that should be upstreamed, and (hopefully) will disappear next
-# rebase
-# Need upstream bug
-Patch50:         nss-3.44-kbkdf-coverity.patch
-# no upsteam bug yet
-Patch51:         nss-3.67-fix-private-key-mac.patch
-# no upstream bug yet
-Patch52:         nss-3.53.1-measure-fix.patch
-# no upstream bug yet
-Patch53:         nss-3.66-no-small-primes.patch
-# no upstream bug yet
-Patch54:         nss-3.66-fix-gtest-parsing.patch
-# no upstream bug yet
-Patch55:         nss-3.67-fix-coverity-issues.patch
-# no upstream bug yet
-Patch60:         nss-3.67-fix-ssl-alerts.patch
+# upstream bug https://bugzilla.mozilla.org/show_bug.cgi?id=1729550
+Patch50:          nss-3.71-fips-module-name.patch
 
 Patch100:         nspr-config-pc.patch
 Patch101:         nspr-gcc-atomics.patch
@@ -387,7 +371,26 @@ popd
 # uncomment if the iquote patch is activated
 export IN_TREE_FREEBL_HEADERS_FIRST=1
 
+# FIPS related defines
 export NSS_FORCE_FIPS=1
+export NSS_FIPS_VERSION="%{name}\ %{version}-$(date +%Y%m%d)"
+%if %{defined rhel}
+%if %{defined centos}
+  export NSS_FIPS_MODULE_ID="Centos\ %rhel\ ${NSS_FIPS_VERSION}\ unvalidated"
+%else
+if grep "Red Hat" /etc/system-release; then
+  export NSS_FIPS_MODULE_ID="Red\ Hat\ Enterprise\ Linux\ %rhel\ ${NSS_FIPS_VERSION}"
+else
+  export NSS_FIPS_MODULE_ID="Generic\ Enterprise\ Linux\ %rhel\ ${NSS_FIPS_VERSION}\ unvalidated"
+fi
+%endif
+%else
+%if %{defined fedora}
+  export NSS_FIPS_MODULE_ID="Fedora\ %fedora\ ${NSS_FIPS_VERSION}\ unvalidated"
+%else
+  export NSS_FIPS_MODULE_ID="Generic\ Linux\ ${NSS_FIPS_VERSION}\ unvalidated"
+%endif
+%endif
 
 # Enable compiler optimizations and disable debugging code
 export BUILD_OPT=1
@@ -719,7 +722,7 @@ do
 done
 
 # Copy the binaries we ship as unsupported
-for file in bltest ecperf fbectest fipstest shlibsign atob btoa derdump listsuites ocspclnt pp selfserv signtool strsclnt symkeyutil tstclnt vfyserv vfychain
+for file in bltest ecperf fbectest fipstest shlibsign atob btoa derdump listsuites ocspclnt pp selfserv signtool strsclnt symkeyutil tstclnt validation vfyserv vfychain
 do
   install -p -m 755 dist/*.OBJ/bin/$file $RPM_BUILD_ROOT/%{unsupported_tools_directory}
 done
@@ -766,7 +769,7 @@ for f in nss-config setup-nsssysinit; do
    install -c -m 644 ${f}.1 $RPM_BUILD_ROOT%{_mandir}/man1/${f}.1
 done
 # Copy the man pages for the nss tools
-for f in certutil cmsutil crlutil derdump modutil pk12util signtool signver ssltap vfychain vfyserv; do
+for f in certutil cmsutil crlutil derdump modutil nss-policy-check pk12util signtool signver ssltap vfychain vfyserv; do
   install -c -m 644 ./dist/docs/nroff/${f}.1 $RPM_BUILD_ROOT%{_mandir}/man1/${f}.1
 done
 %if %{defined rhel}
@@ -858,6 +861,7 @@ update-crypto-policies &> /dev/null || :
 %{unsupported_tools_directory}/strsclnt
 %{unsupported_tools_directory}/symkeyutil
 %{unsupported_tools_directory}/tstclnt
+%{unsupported_tools_directory}/validation
 %{unsupported_tools_directory}/vfyserv
 %{unsupported_tools_directory}/vfychain
 # instead of %%{_mandir}/man*/* let's list them explicitly
@@ -866,6 +870,7 @@ update-crypto-policies &> /dev/null || :
 %doc %{_mandir}/man1/cmsutil.1*
 %doc %{_mandir}/man1/crlutil.1*
 %doc %{_mandir}/man1/modutil.1*
+%doc %{_mandir}/man1/nss-policy-check.1*
 %doc %{_mandir}/man1/pk12util.1*
 %doc %{_mandir}/man1/signver.1*
 # unsupported tools
@@ -1076,6 +1081,13 @@ update-crypto-policies &> /dev/null || :
 
 
 %changelog
+* Tue Oct 19 2021 Bob Relyea <rrelyea@redhat.com> - 3.71.0-2
+- make sure validation is built
+- fix syntax on FIPS module name
+
+* Tue Oct 5 2021 Bob Relyea <rrelyea@redhat.com> - 3.71.0-1
+- rebase to NSS-3.71
+
 * Wed Aug 25 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-13
 - rebuild to clear gating.yaml test
 
