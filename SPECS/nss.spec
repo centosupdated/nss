@@ -4,8 +4,8 @@
 # - increment %%{nspr_version}, when updating the NSS part only
 # - put the nss_release number here next to nspr, as they both
 #   need to be updated on a given release
-%global nss_release 2
-%global nspr_release %[%nss_release+2]
+%global nss_release 3
+%global nspr_release %[ %nss_release+2]
 %global nss_version 3.71.0
 # only need to update this as we added new
 # algorithms under nss policy control
@@ -137,6 +137,9 @@ Patch33:          nss-no-dbm-man-page.patch
 
 # upstream bug https://bugzilla.mozilla.org/show_bug.cgi?id=1729550
 Patch50:          nss-3.71-fips-module-name.patch
+# upstream bug https://buzilla.mozilla.org/show_bug.cgi?id=1737470
+Patch60:          nss-3.67-cve-2021-43527.patch
+Patch70:          nss-3.67-cve-2021-43527-test.patch
 
 Patch100:         nspr-config-pc.patch
 Patch101:         nspr-gcc-atomics.patch
@@ -1081,6 +1084,9 @@ update-crypto-policies &> /dev/null || :
 
 
 %changelog
+* Wed Dec  1 2021 Bob Relyea <rrelyea@redhat.com> - 3.71.0-2
+- Fix CVE-2021-43527
+
 * Tue Oct 19 2021 Bob Relyea <rrelyea@redhat.com> - 3.71.0-2
 - make sure validation is built
 - fix syntax on FIPS module name
