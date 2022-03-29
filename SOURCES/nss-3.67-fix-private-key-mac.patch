@@ -1,12 +1,7 @@
-diff --git a/lib/softoken/sftkpwd.c b/lib/softoken/sftkpwd.c
---- a/lib/softoken/sftkpwd.c
-+++ b/lib/softoken/sftkpwd.c
-@@ -277,17 +277,19 @@ sftkdb_DecryptAttribute(SFTKDBHandle *ha
-     *plain = nsspkcs5_CipherData(cipherValue.param, passKey, &cipherValue.value,
-                                  PR_FALSE, NULL);
-     if (*plain == NULL) {
-         rv = SECFailure;
-         goto loser;
+diff -up ./lib/softoken/sftkpwd.c.orig ./lib/softoken/sftkpwd.c
+--- ./lib/softoken/sftkpwd.c.orig	2021-06-10 05:33:12.000000000 -0700
++++ ./lib/softoken/sftkpwd.c	2021-07-01 14:04:34.068596942 -0700
+@@ -287,9 +287,12 @@ sftkdb_DecryptAttribute(SFTKDBHandle *ha
      }
  
      /* If we are using aes 256, we need to check authentication as well.*/
@@ -16,29 +11,38 @@ diff --git a/lib/softoken/sftkpwd.c b/lib/softoken/sftkpwd.c
 +        (cipherValue.param->encAlg == SEC_OID_AES_256_CBC)) {
          SECItem signature;
          unsigned char signData[SDB_MAX_META_DATA_LEN];
++        CK_RV crv;
  
          /* if we get here from the old legacy db, there is clearly an
           * error, don't return the plaintext */
-         if (handle == NULL) {
-             rv = SECFailure;
-             PORT_SetError(SEC_ERROR_LIBRARY_FAILURE);
-@@ -299,17 +301,27 @@ sftkdb_DecryptAttribute(SFTKDBHandle *ha
-         rv = sftkdb_GetAttributeSignature(handle, handle, id, type,
+@@ -301,15 +304,28 @@ sftkdb_DecryptAttribute(SFTKDBHandle *ha
+ 
+         signature.data = signData;
+         signature.len = sizeof(signData);
+-        rv = sftkdb_GetAttributeSignature(handle, handle, id, type,
++        rv = SECFailure;
++        /* sign sftkdb_GetAttriibuteSignature returns a crv, not an rv */
++        crv = sftkdb_GetAttributeSignature(handle, handle, id, type,
                                            &signature);
-         if (rv != SECSuccess) {
-             goto loser;
+-        if (rv != SECSuccess) {
+-            goto loser;
++        if (crv == CKR_OK) {
++            rv = sftkdb_VerifyAttribute(handle, passKey, CK_INVALID_HANDLE,
++                                        type, *plain, &signature);
          }
-         rv = sftkdb_VerifyAttribute(handle, passKey, CK_INVALID_HANDLE, type,
-                                     *plain, &signature);
+-        rv = sftkdb_VerifyAttribute(handle, passKey, CK_INVALID_HANDLE, type,
+-                                    *plain, &signature);
          if (rv != SECSuccess) {
 -            goto loser;
 +            /*  handle a bug where old versions of NSS misfiled the signature
 +             *  attribute on password update */
 +            id |= SFTK_KEYDB_TYPE|SFTK_TOKEN_TYPE;
 +            signature.len = sizeof(signData);
-+            rv = sftkdb_GetAttributeSignature(handle, handle, id, type,
++            crv = sftkdb_GetAttributeSignature(handle, handle, id, type,
 +                                              &signature);
-+            if (rv != SECSuccess) {
++            if (crv != CKR_OK) {
++                rv = SECFailure;
++                PORT_SetError(SEC_ERROR_BAD_SIGNATURE);
 +                goto loser;
 +            }
 +            rv = sftkdb_VerifyAttribute(handle, passKey, CK_INVALID_HANDLE,
@@ -46,17 +50,7 @@ diff --git a/lib/softoken/sftkpwd.c b/lib/softoken/sftkpwd.c
          }
      }
  
- loser:
-     if (cipherValue.param) {
-         nsspkcs5_DestroyPBEParameter(cipherValue.param);
-     }
-     if (cipherValue.arena) {
-@@ -1186,16 +1198,17 @@ sftk_updateEncrypted(PLArenaPool *arena,
-     };
-     const CK_ULONG privAttrCount = sizeof(privAttrTypes) / sizeof(privAttrTypes[0]);
- 
-     // We don't know what attributes this object has, so we update them one at a
-     // time.
+@@ -1198,6 +1214,7 @@ sftk_updateEncrypted(PLArenaPool *arena,
      unsigned int i;
      for (i = 0; i < privAttrCount; i++) {
          // Read the old attribute in the clear.
@@ -64,17 +58,7 @@ diff --git a/lib/softoken/sftkpwd.c b/lib/softoken/sftkpwd.c
          CK_ATTRIBUTE privAttr = { privAttrTypes[i], NULL, 0 };
          CK_RV crv = sftkdb_GetAttributeValue(keydb, id, &privAttr, 1);
          if (crv != CKR_OK) {
-             continue;
-         }
-         if ((privAttr.ulValueLen == -1) || (privAttr.ulValueLen == 0)) {
-             continue;
-         }
-@@ -1210,30 +1223,29 @@ sftk_updateEncrypted(PLArenaPool *arena,
-         if ((privAttr.ulValueLen == -1) || (privAttr.ulValueLen == 0)) {
-             return CKR_GENERAL_ERROR;
-         }
-         SECItem plainText;
-         SECItem *result;
+@@ -1222,7 +1239,7 @@ sftk_updateEncrypted(PLArenaPool *arena,
          plainText.data = privAttr.pValue;
          plainText.len = privAttr.ulValueLen;
          if (sftkdb_EncryptAttribute(arena, keydb, keydb->db, newKey,
@@ -83,9 +67,7 @@ diff --git a/lib/softoken/sftkpwd.c b/lib/softoken/sftkpwd.c
                                      &plainText, &result) != SECSuccess) {
              return CKR_GENERAL_ERROR;
          }
-         privAttr.pValue = result->data;
-         privAttr.ulValueLen = result->len;
-         // Clear sensitive data.
+@@ -1232,10 +1249,9 @@ sftk_updateEncrypted(PLArenaPool *arena,
          PORT_Memset(plainText.data, 0, plainText.len);
  
          // Write the newly encrypted attributes out directly.
@@ -97,8 +79,3 @@ diff --git a/lib/softoken/sftkpwd.c b/lib/softoken/sftkpwd.c
          keydb->newKey = NULL;
          if (crv != CKR_OK) {
              return crv;
-         }
-     }
- 
-     return CKR_OK;
- }
