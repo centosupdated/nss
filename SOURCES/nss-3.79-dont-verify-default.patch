@@ -158,8 +158,8 @@ diff --git a/lib/softoken/sftkdb.c b/lib/softoken/sftkdb.c
  
      objectType = sftkdb_getULongFromTemplate(CKA_CLASS, ptemplate,
                                               max_attributes);
-+printf(" - merging object Type 0x%08lx id=0x%08lx updateID=%s\n", objectType, id,
-+       handle->updateID?handle->updateID: "<NULL>");
++/*printf(" - merging object Type 0x%08lx id=0x%08lx updateID=%s\n", objectType, id,
++       handle->updateID?handle->updateID: "<NULL>");*/
  
      /*
       * Update Object updates the object template if necessary then returns

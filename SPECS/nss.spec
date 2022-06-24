@@ -63,7 +63,7 @@ print(string.sub(hash, 0, 16))
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          4%{?dist}
+Release:          5%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Requires:         nspr >= %{nspr_version}%{nspr_release}
@@ -109,7 +109,6 @@ Source25:         key3.db.xml
 Source26:         key4.db.xml
 Source27:         secmod.db.xml
 Source28:         nss-p11-kit.config
-#Source30:         PayPalEE.cert
 
 # To inject hardening flags for DSO
 Patch1:           nss-dso-ldflags.patch
@@ -153,12 +152,17 @@ Patch45:          nss-3.66-disable-external-host-test.patch
 # Local patch: restore old pkcs 12 defaults on old version of rhel
 Patch50:          nss-3.66-restore-old-pkcs12-default.patch
 
-# post upstream release patches (need to be upstreamed)
+# https://bugzilla.redhat.com/show_bug.cgi?id=1774659
 Patch60:          nss-3.79-dbtool.patch
 Patch61:          nss-3.79-dont-verify-default.patch
+# https://bugzilla.redhat.com/show_bug.cgi?id=1774654
 Patch63:          nss-3.79-fix-client-cert-crash.patch
+# https://bugzilla.redhat.com/show_bug.cgi?id=1767883
+Patch64:          nss-3.79-rhel-8-fips-signature-policy.patch
+Patch65:          nss-3.79-enable-POST-rerun.patch
+Patch66:          nss-3.79-increase-pbe-cache.patch
 
-# restore expired distrusted certs for now
+# Local Patch: restore expired distrusted certs for now
 Patch300:         nss-3.79-distrusted-certs.patch
 
 
@@ -296,9 +300,6 @@ popd
 
 # https://bugzilla.redhat.com/show_bug.cgi?id=1247353
 find nss/lib/libpkix -perm /u+x -type f -exec chmod -x {} \;
-
-#update paypal cert (git binary patches don't work with autopatch)
-#cp %{SOURCE30} nss/tests/libpkix/certs/
 
 %build
 
@@ -941,6 +942,12 @@ update-crypto-policies --no-reload &> /dev/null || :
 
 
 %changelog
+* Mon Jun 20 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-5
+- FIPS 140-3 changes
+-  Reject Small RSA keys, 1024 bit keys are marked as FIP OK when verifying, reject
+   signature keys by policy
+-  Allow applications to retrigger selftests on demand.
+
 * Fri Jun 17 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-4
 - Fix pkgconfig output
 
