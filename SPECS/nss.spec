@@ -63,7 +63,7 @@ print(string.sub(hash, 0, 16))
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          5%{?dist}
+Release:          7%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Requires:         nspr >= %{nspr_version}%{nspr_release}
@@ -151,6 +151,8 @@ Patch40:          nss-3.66-disable-signature-policies.patch
 Patch45:          nss-3.66-disable-external-host-test.patch
 # Local patch: restore old pkcs 12 defaults on old version of rhel
 Patch50:          nss-3.66-restore-old-pkcs12-default.patch
+# Local Patch: restore expired distrusted certs for now
+Patch51:          nss-3.79-revert-distrusted-certs.patch
 
 # https://bugzilla.redhat.com/show_bug.cgi?id=1774659
 Patch60:          nss-3.79-dbtool.patch
@@ -162,8 +164,6 @@ Patch64:          nss-3.79-rhel-8-fips-signature-policy.patch
 Patch65:          nss-3.79-enable-POST-rerun.patch
 Patch66:          nss-3.79-increase-pbe-cache.patch
 
-# Local Patch: restore expired distrusted certs for now
-Patch300:         nss-3.79-distrusted-certs.patch
 
 
 %description
@@ -294,8 +294,7 @@ Header and library files for doing development with Network Security Services.
 %prep
 %autosetup -N -n %{name}-%{nss_archive_version}
 pushd nss
-%autopatch -p1 -M 299
-%patch300 -R -p1 
+%autopatch -p1 
 popd
 
 # https://bugzilla.redhat.com/show_bug.cgi?id=1247353
@@ -942,6 +941,12 @@ update-crypto-policies --no-reload &> /dev/null || :
 
 
 %changelog
+* Wed Jul 6 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-7
+- Better fix for test regressions
+
+* Mon Jun 27 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-6
+- fix nss.spec so it works in a rhel-8.1.0 buildroot
+
 * Mon Jun 20 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-5
 - FIPS 140-3 changes
 -  Reject Small RSA keys, 1024 bit keys are marked as FIP OK when verifying, reject
