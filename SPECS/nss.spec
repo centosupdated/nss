@@ -63,7 +63,7 @@ print(string.sub(hash, 0, 16))
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          8%{?dist}
+Release:          9%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Requires:         nspr >= %{nspr_version}%{nspr_release}
@@ -165,7 +165,8 @@ Patch63:          nss-3.79-fix-client-cert-crash.patch
 Patch64:          nss-3.79-rhel-8-fips-signature-policy.patch
 Patch65:          nss-3.79-enable-POST-rerun.patch
 Patch66:          nss-3.79-increase-pbe-cache.patch
-Patch67:          /nss-3.79-pkcs12-fix-null-password.patch
+Patch67:          nss-3.79-pkcs12-fix-null-password.patch
+Patch68:          nss-3.79-fips.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -320,7 +321,8 @@ export NSS_FIPS_VERSION="%{name}\ %{version}-%{srpmhash}"
 eval $(sed -n 's/^\(\(NAME\|VERSION_ID\)=.*\)/OS_\1/p' /etc/os-release | sed -e 's/ /\\ /g')
 export FIPS_MODULE_OS="$OS_NAME\ ${OS_VERSION_ID%%.*}"
 export NSS_FIPS_MODULE_ID="${FIPS_MODULE_OS}\ ${NSS_FIPS_VERSION}"
-
+export NSS_FIPS_140_3=1
+export NSS_ENABLE_FIPS_INDICATORS=1
 
 # Enable compiler optimizations and disable debugging code
 export BUILD_OPT=1
@@ -942,6 +944,9 @@ update-crypto-policies --no-reload &> /dev/null || :
 
 
 %changelog
+* Fri Aug 5 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-9
+- FIPS 140-3 changes
+
 * Wed Jul 13 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-8
 - Update fips default for pk12util to AES rather than TDES
 - Fix bug in pkcs12 files with null passwords
