@@ -63,7 +63,7 @@ print(string.sub(hash, 0, 16))
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          9%{?dist}
+Release:          10%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Requires:         nspr >= %{nspr_version}%{nspr_release}
@@ -944,6 +944,11 @@ update-crypto-policies --no-reload &> /dev/null || :
 
 
 %changelog
+* Thu Aug 11 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-11
+- Fix QA found failures:
+-  remove extra '+' from sslpolicy.txt file causing test error values
+-  only use GRND_RANDOM if the kernel is in FIPS mode.
+
 * Fri Aug 5 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-9
 - FIPS 140-3 changes
 
