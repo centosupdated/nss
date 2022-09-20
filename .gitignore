@@ -1,5 +1,4 @@
-SOURCES/PayPalEE.cert
 SOURCES/blank-cert9.db
 SOURCES/blank-key4.db
-SOURCES/nspr-4.32.tar.gz
-SOURCES/nss-3.71.tar.gz
+SOURCES/nspr-4.34.tar.gz
+SOURCES/nss-3.79.tar.gz

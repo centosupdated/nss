@@ -1,12 +1,13 @@
-%global nspr_version 4.32.0
+%global nss_version 3.79.0
+%global nspr_version 4.34.0
+%global baserelease 14
+%global nss_release %baserelease
 # NOTE: To avoid NVR clashes of nspr* packages:
-# - reset %%{nspr_release} to 1, when updating %%{nspr_version}
-# - increment %%{nspr_version}, when updating the NSS part only
-# - put the nss_release number here next to nspr, as they both
-#   need to be updated on a given release
-%global nss_release 7
-%global nspr_release %[ %nss_release+2]
-%global nss_version 3.71.0
+# use "%%global nspr_release %%[%%baserelease+n]" to handle offsets when
+# release number between nss and nspr are different.
+# when a new nspr is released with nss, reset nspr_release to baserelease.
+# for each new nss relase with the same nspr, change increment n by one.
+%global nspr_release %baserelease
 # only need to update this as we added new
 # algorithms under nss policy control
 %global crypto_policies_version 20210118
@@ -54,6 +55,21 @@ rpm.define(string.format("nss_archive_version %s",
 %{lua:
 rpm.define(string.format("nss_release_tag NSS_%s_RTM",
            string.gsub(rpm.expand("%nss_archive_version"), "%.", "_")))
+}
+
+# This is taken from gnutls.spec
+%define srpmhash() %{lua:
+local files = rpm.expand("%_specdir/nss.spec")
+for i, p in ipairs(patches) do
+   files = files.." "..p
+end
+for i, p in ipairs(sources) do
+   files = files.." "..p
+end
+local sha256sum = assert(io.popen("cat "..files.."| sha256sum"))
+local hash = sha256sum:read("*a")
+sha256sum:close()
+print(string.sub(hash, 0, 16))
 }
 
 Summary:          Network Security Services
@@ -110,14 +126,13 @@ Source22:         pkcs11.txt.xml
 Source24:         cert9.db.xml
 Source26:         key4.db.xml
 Source28:         nss-p11-kit.config
-Source30:         PayPalEE.cert
-
+# fips algorithms are tied to the red hat validation, others
+# will have their own validation
+Source30:         fips_algorithms.h
 
 Source100:        nspr-%{nspr_archive_version}.tar.gz
 Source101:        nspr-config.xml
 
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=617723
-Patch2:           nss-3.71-ipv6-fix.patch
 # This patch uses the GCC -iquote option documented at
 # http://gcc.gnu.org/onlinedocs/gcc/Directory-Options.html#Directory-Options
 # to give the in-tree headers a higher priority over the system headers,
@@ -140,21 +155,37 @@ Patch32:          nss-disable-md5.patch
 %else
 Patch33:          nss-no-dbm-man-page.patch
 %endif
-
-# upstream bug https://bugzilla.mozilla.org/show_bug.cgi?id=1729550
-Patch50:          nss-3.71-fips-module-name.patch
-# upstream bug https://buzilla.mozilla.org/show_bug.cgi?id=1737470
-Patch60:          nss-3.67-cve-2021-43527.patch
-Patch70:          nss-3.67-cve-2021-43527-test.patch
 # not upstreamable patch...
-Patch80:          nss-3.71-fix-lto-gtests.patch
+Patch34:          nss-3.71-fix-lto-gtests.patch
 # camellia pkcs12 docs.
-patch85:          nss-3.71-camellia-pkcs12-doc.patch
-# fix issue with long passwords in pkcs12
-patch90:          nss-3.75-fix-pkcs12-passwords.patch
+Patch35:          nss-3.71-camellia-pkcs12-doc.patch
+# disable delegated credentials
+Patch36:          nss-disable-dc.patch
+
+# patches that expect to be upstreamed
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1774659
+Patch51:          nss-3.79-dbtool.patch
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1774657
+Patch52:          nss-3.79-dont-verify-default.patch
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1774654
+Patch53:          nss-3.79-fix-client-cert-crash.patch
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1767883
+Patch54:          nss-3.79-rhel-9-fips-signature-policy.patch
+Patch55:          nss-3.79-enable-POST-rerun.patch
+Patch56:          nss-3.79-increase-pbe-cache.patch
+Patch57:          nss-3.79-pkcs12-fix-null-password.patch
+Patch58:          nss-3.79-fips.patch
 
 Patch100:         nspr-config-pc.patch
 Patch101:         nspr-gcc-atomics.patch
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1769293
+Patch110:         nspr-4.34-fix-coverity-loop-issue.patch
+Patch120:         nspr-4.34-server-passive.patch
+
+
+# NSS reverse patches
+Patch300:         nss-3.79-distrusted-certs.patch
+
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -313,16 +344,24 @@ Header files for doing development with the Netscape Portable Runtime.
 %setup -q -T -b 0 -n %{name}-%{nss_archive_version}
 mv ../nspr-%{nspr_archive_version}/nspr .
 cp ./nspr/config/nspr-config.in ./nspr/config/nspr-config-pc.in
-%{__cp} %{SOURCE30} -f ./nss/tests/libpkix/certs
 
 %patch100 -p0 -b .flags
 pushd nspr
 %patch101 -p1 -b .gcc-atomics
+%patch110 -p1 -b .coverity
+%patch120 -p1 -b .server-passive
 popd
+
 
 pushd nss
 %autopatch -p1 -M 99
+%patch300 -R -p1
 popd
+
+# copy the fips_algorithms.h for this release
+# this file is release specific and matches what
+# each vendors claim in their own FIPS certification
+cp %{SOURCE30} nss/lib/softoken/
 
 # https://bugzilla.redhat.com/show_bug.cgi?id=1247353
 find nss/lib/libpkix -perm /u+x -type f -exec chmod -x {} \;
@@ -389,24 +428,13 @@ export IN_TREE_FREEBL_HEADERS_FIRST=1
 
 # FIPS related defines
 export NSS_FORCE_FIPS=1
-export NSS_FIPS_VERSION="%{name}\ %{version}-$(date +%Y%m%d)"
-%if %{defined rhel}
-%if %{defined centos}
-  export NSS_FIPS_MODULE_ID="Centos\ %rhel\ ${NSS_FIPS_VERSION}\ unvalidated"
-%else
-if grep "Red Hat" /etc/system-release; then
-  export NSS_FIPS_MODULE_ID="Red\ Hat\ Enterprise\ Linux\ %rhel\ ${NSS_FIPS_VERSION}"
-else
-  export NSS_FIPS_MODULE_ID="Generic\ Enterprise\ Linux\ %rhel\ ${NSS_FIPS_VERSION}\ unvalidated"
-fi
-%endif
-%else
-%if %{defined fedora}
-  export NSS_FIPS_MODULE_ID="Fedora\ %fedora\ ${NSS_FIPS_VERSION}\ unvalidated"
-%else
-  export NSS_FIPS_MODULE_ID="Generic\ Linux\ ${NSS_FIPS_VERSION}\ unvalidated"
-%endif
-%endif
+export NSS_FIPS_VERSION="%{name}\ %{version}-%{srpmhash}"
+eval $(sed -n 's/^\(\(NAME\|VERSION_ID\)=.*\)/OS_\1/p' /etc/os-release | sed -e 's/ /\\ /g')
+export FIPS_MODULE_OS="$OS_NAME\ ${OS_VERSION_ID%%.*}"
+export NSS_FIPS_MODULE_ID="${FIPS_MODULE_OS}\ ${NSS_FIPS_VERSION}"
+# remove when the infrastructure is fixed
+export NSS_FIPS_140_3=1
+export NSS_ENABLE_FIPS_INDICATORS=1
 
 # Enable compiler optimizations and disable debugging code
 export BUILD_OPT=1
@@ -433,6 +461,7 @@ export PKG_CONFIG_ALLOW_SYSTEM_LIBS=1
 export PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1
 
 export NSPR_INCLUDE_DIR=$PWD/dist/include/nspr
+export NSPR_LIB_DIR=$PWD/dist/lib
 
 export NSS_USE_SYSTEM_SQLITE=1
 
@@ -601,6 +630,15 @@ export USE_64=1
 
 # End -- copied from the build section
 
+# copy the nspr libraries into the NSS object directory so we use the
+# newly compiled nspr binaries in our test rather than the build root
+# versions
+export LOBJDIR=`make -s -C ./nss/tests/common objdir_name`
+for i in ./dist/lib/*.so
+do
+   cp $i ./dist/${LOBJDIR}/lib
+done
+
 # This is necessary because the test suite tests algorithms that are
 # disabled by the system policy.
 export NSS_IGNORE_SYSTEM_POLICY=1
@@ -624,9 +662,9 @@ if [ $SPACEISBAD -ne 0 ]; then
   echo "error: filenames containing space are not supported (xargs)"
   exit 1
 fi
-MYRAND=`perl -e 'print 9000 + int rand 1000'`; echo $MYRAND ||:
-RANDSERV=selfserv_${MYRAND}; echo $RANDSERV ||:
-DISTBINDIR=`ls -d ./dist/*.OBJ/bin`; echo $DISTBINDIR ||:
+export MYRAND=`perl -e 'print 9000 + int rand 1000'`; echo $MYRAND
+export RANDSERV=selfserv_${MYRAND}; echo $RANDSERV
+export DISTBINDIR=./dist/${LOBJDIR}/bin
 pushd "$DISTBINDIR"
 ln -s selfserv $RANDSERV
 popd
@@ -685,6 +723,25 @@ for f in nspr-config; do
 done
 popd
 
+# Begin -- copied from the build section
+# this is needed to make sure LOBJDIR is correct
+
+export FREEBL_NO_DEPEND=1
+
+export BUILD_OPT=1
+export NSS_DISABLE_PPC_GHASH=1
+
+%ifnarch noarch
+%if 0%{__isa_bits} == 64
+export USE_64=1
+%endif
+%endif
+
+# End -- copied from the build section
+
+# get the objdir value from the test make file
+export LOBJDIR=`make -s -C ./nss/tests/common objdir_name`
+
 # There is no make install target so we'll do it ourselves.
 
 mkdir -p $RPM_BUILD_ROOT/%{_includedir}/nss3
@@ -713,7 +770,7 @@ mkdir -p $RPM_BUILD_ROOT%{_mandir}/man5
 # Copy the binary libraries we want
 for file in libnssutil3.so libsoftokn3.so %{?with_dbm:libnssdbm3.so} libfreebl3.so libfreeblpriv3.so libnss3.so libnsssysinit.so libsmime3.so libssl3.so
 do
-  install -p -m 755 dist/*.OBJ/lib/$file $RPM_BUILD_ROOT/%{_libdir}
+  install -p -m 755 dist/${LOBJDIR}/lib/$file $RPM_BUILD_ROOT/%{_libdir}
 done
 
 # Install the empty NSS db files
@@ -732,19 +789,19 @@ install -p -m 644 %{SOURCE15} $RPM_BUILD_ROOT/%{_sysconfdir}/pki/nssdb/pkcs11.tx
 # Copy the development libraries we want
 for file in libcrmf.a libnssb.a libnssckfw.a
 do
-  install -p -m 644 dist/*.OBJ/lib/$file $RPM_BUILD_ROOT/%{_libdir}
+  install -p -m 644 dist/${LOBJDIR}/lib/$file $RPM_BUILD_ROOT/%{_libdir}
 done
 
 # Copy the binaries we want
 for file in certutil cmsutil crlutil modutil nss-policy-check pk12util signver ssltap
 do
-  install -p -m 755 dist/*.OBJ/bin/$file $RPM_BUILD_ROOT/%{_bindir}
+  install -p -m 755 dist/${LOBJDIR}/bin/$file $RPM_BUILD_ROOT/%{_bindir}
 done
 
 # Copy the binaries we ship as unsupported
-for file in bltest ecperf fbectest fipstest shlibsign atob btoa derdump listsuites ocspclnt pp selfserv signtool strsclnt symkeyutil tstclnt validation vfyserv vfychain
+for file in bltest dbtool ecperf fbectest fipstest shlibsign atob btoa derdump listsuites ocspclnt pp selfserv signtool strsclnt symkeyutil tstclnt validation vfyserv vfychain
 do
-  install -p -m 755 dist/*.OBJ/bin/$file $RPM_BUILD_ROOT/%{unsupported_tools_directory}
+  install -p -m 755 dist/${LOBJDIR}/bin/$file $RPM_BUILD_ROOT/%{unsupported_tools_directory}
 done
 
 # Copy the include files we want
@@ -762,7 +819,7 @@ done
 # Copy the static freebl library
 for file in libfreebl.a
 do
-install -p -m 644 dist/*.OBJ/lib/$file $RPM_BUILD_ROOT/%{_libdir}
+install -p -m 644 dist/${LOBJDIR}/lib/$file $RPM_BUILD_ROOT/%{_libdir}
 done
 
 # Copy the template files we want
@@ -1047,6 +1104,7 @@ update-crypto-policies &> /dev/null || :
 %dir %{saved_files_dir}
 %dir %{unsupported_tools_directory}
 %{unsupported_tools_directory}/bltest
+%{unsupported_tools_directory}/dbtool
 %{unsupported_tools_directory}/ecperf
 %{unsupported_tools_directory}/fbectest
 %{unsupported_tools_directory}/fipstest
@@ -1107,6 +1165,55 @@ update-crypto-policies &> /dev/null || :
 
 
 %changelog
+* Wed Aug 24 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-14
+- Update fips_algorithms.h to match the final FIPS requirements
+- Disable delegated credentials
+
+* Wed Aug 24 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-13
+- remove OAEP from the FIPS indicators
+
+* Thu Aug 11 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-12
+- only turn off rand changes on all non-fips kernels
+
+* Mon Aug 8 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-11
+- only turn off rand changes on ppc64le at build-test time.
+
+* Mon Aug 8 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-10
+- turn off rand changes on ppc64le
+
+* Sun Aug 7 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-9
+- FIPS 140-3 changes
+
+* Thu Jul 21 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-8
+- fix encoding issue with NULL passwords
+
+* Thu Jul 7 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-7
+- more complete fix for cert auth regression crash
+
+* Wed Jun 22 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-6
+- Remove debugging printf from a patch
+- increase the pbe cache size to handle reusing the same token key.
+
+* Mon Jun 20 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-5
+- FIPS 140-3 changes
+-  Reject Small RSA keys, 1024 bit keys are marked as FIP OK when verifying, reject
+   signature keys by policy
+-  Allow applications to retrigger selftests on demand.
+
+* Tue Jun 14 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-4
+- server passive fix
+
+* Sat Jun 11 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-3
+- fix regressions in test suite
+
+* Mon Jun 6 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-2
+- fix nspr coverify issues.
+
+* Wed Jun 1 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-1
+- update to NSS 3.79
+- update to NSPR 4.34
+- change FIPS Modulename to conform with our final module standard
+
 * Wed Feb 16 2022 Bob Relyea <rrelyea@redhat.com> - 3.71.0-7
 - Fix handling of pkcs12 passwords for PKCS5v2 cases which causes failures
   on long passwords.
