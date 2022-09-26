@@ -1,9 +1,6 @@
-SOURCES/PayPalEE.cert
-SOURCES/PayPalICA.cert
-SOURCES/TestOldCA.p12
 SOURCES/blank-cert8.db
 SOURCES/blank-cert9.db
 SOURCES/blank-key3.db
 SOURCES/blank-key4.db
 SOURCES/blank-secmod.db
-SOURCES/nss-3.67.tar.gz
+SOURCES/nss-3.79.tar.gz

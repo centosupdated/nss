@@ -1,14 +1,14 @@
-%global nspr_version 4.31.0
-%global nss_util_version 3.67.0
+%global nspr_version 4.34.0
+%global nss_util_version 3.79.0
 %global nss_util_build -1
 # adjust to the version that gets submitted for FIPS validation
 # Attention: Separate softokn versions for build and runtime.
-%global nss_softokn_version 3.67.0
+%global nss_softokn_version 3.79.0
 %global runtime_required_softokn_build_version -1
 # Building NSS doesn't require the same version of softokn built for runtime.
-%global nss_softokn_build_version 3.53.1
-%global build_required_softokn_build_version -2
-%global nss_version 3.67.0
+%global nss_softokn_build_version 3.67.0
+%global build_required_softokn_build_version -1
+%global nss_version 3.79.0
 
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global allTools "certutil cmsutil crlutil derdump modutil nss-policy-check pk12util pp signtool signver ssltap vfychain vfyserv"
@@ -37,6 +37,7 @@ rpm.define(string.format("nss_archive_version %s",
 #% define nss_ckbi_suffix .with.ckbi.1.93
 
 %bcond_without tests
+%bcond_with gtests
 
 Summary:          Network Security Services
 Name:             nss
@@ -87,10 +88,6 @@ Source6:          blank-cert9.db
 Source7:          blank-key4.db
 Source8:          system-pkcs11.txt
 Source9:          setup-nsssysinit.sh
-Source10:         PayPalEE.cert
-Source17:         TestCA.ca.cert
-Source18:         TestUser50.cert
-Source19:         TestUser51.cert
 Source20:         nss-config.xml
 Source21:         setup-nsssysinit.xml
 Source22:         pkcs11.txt.xml
@@ -99,16 +96,11 @@ Source24:         cert9.db.xml
 Source25:         key3.db.xml
 Source26:         key4.db.xml
 Source27:         secmod.db.xml
-Source30:         PayPalRootCA.cert
-Source31:         PayPalICA.cert
 Source32:         nss-rhel7.config
-Source33:         TestOldCA.p12
-Source34:         NameConstraints.ocsp1.cert
-Source35:         NameConstraints.ipaca.cert
 
 Patch2:           add-relro-linker-option.patch
 Patch3:           renegotiate-transitional.patch
-Patch16:          nss-539183.patch
+#Patch16:          nss-539183.patch
 # TODO: Remove this patch when the ocsp test are fixed
 Patch40:          nss-3.14.0.0-disble-ocsp-test.patch
 # Fedora / RHEL-only patch, the templates directory was originally introduced to support mod_revocator
@@ -130,7 +122,7 @@ Patch56:          p-ignore-setpolicy.patch
 Patch62: nss-fix-deadlock-squash.patch
 # In RHEL-7, we still disable TLS 1.3 by default, and set SSL 3.0 as
 # the hard minimum
-Patch100: nss-version-range.patch
+Patch100: nss-3.79-version-range.patch
 Patch108: nss-sni-c-v-fix.patch
 Patch123: nss-skip-util-gtest.patch
 Patch126: nss-reorder-cipher-suites.patch
@@ -149,18 +141,16 @@ Patch141: nss-sysinit-getenv.patch
 # To revert the change in:
 # https://bugzilla.mozilla.org/show_bug.cgi?id=818686
 Patch148: nss-sysinit-userdb.patch
-# Disable nss-sysinit test which is sorely to test the above change
+# Disable nss-sysinit test which is solely to test the above change
 Patch149: nss-skip-sysinit-gtests.patch
 # Enable SSLv2 compatible ClientHello, disabled in the change:
 # https://bugzilla.mozilla.org/show_bug.cgi?id=1483128
-Patch150: nss-ssl2-compatible-client-hello.patch
+Patch150: nss-3.79-ssl2-compatible-client-hello.patch
 # For backward compatibility: make -V "ssl3:" continue working, while
 # the minimum version is clamped to tls1.0
 Patch152: nss-version-range-set.patch
 # CAVS testing should be done in nss-softkn package
 Patch156: nss-skip-cavs-tests.patch
-# no upsteam bug yet
-Patch157: nss-3.53-fix-private_key_mac.patch
 # To revert the testing portion of the change:
 # https://bugzilla.mozilla.org/show_bug.cgi?id=1594933
 Patch158: nss-sql-default-tests.patch
@@ -168,27 +158,22 @@ Patch158: nss-sql-default-tests.patch
 Patch159: nss-disable-dc.patch
 # restore defaults when creating pkcs12 files
 Patch160:nss-3.66-restore-old-pkcs12-default.patch
-
-# patches that just need to be upstreamed
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1662738
-Patch200: nss-3.66-no-small-primes.patch
-# no bug number
-Patch201: nss-3.67-fix-sdb-timeout.patch
-# no bug number
-Patch202: nss-3.67-fix-ssl-alerts.patch
-# no bug number
-Patch203: nss-3.67-fix-pkcs12-policy.patch
-
-# disable tests that don't work with the  3.53 softoken
-# so builds can complete.
-Patch300: nss-3.66-no-combo-tests.patch
-
 # disable tests that don't work in the brew environment
 # because we can't reference external servers.
-Patch301: nss-3.66-disable-external-host-test.patch
+Patch161: nss-3.66-disable-external-host-test.patch
+# keep expired distrusted certs
+Patch162: nss-3.79-distrusted-certs.patch
+#-----------------------------------
 
-Patch400: nss-3.67-cve-2021-43527.patch
-Patch401: nss-3.67-cve-2021-43527-test.patch
+# remove when nss-softokn is 3.79 during builds
+Patch200: nss-3.79-skip-pwdecrypt-time.patch
+
+# patches that just need to be upstreamed
+Patch300: nss-3.79-r7-remove-explicit-ipv4.patch
+Patch301: nss-3.79-fix-client-cert-crash.patch
+Patch302: nss-3.79-pkcs12-fix-null-password.patch
+
+
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -259,19 +244,10 @@ low level services.
 
 %prep
 %setup -q -n %{name}-%{nss_archive_version}
-%{__cp} %{SOURCE10} -f ./nss/tests/libpkix/certs
-%{__cp} %{SOURCE17} -f ./nss/tests/libpkix/certs
-%{__cp} %{SOURCE18} -f ./nss/tests/libpkix/certs
-%{__cp} %{SOURCE19} -f ./nss/tests/libpkix/certs
-%{__cp} %{SOURCE30} -f ./nss/tests/libpkix/certs
-%{__cp} %{SOURCE31} -f ./nss/tests/libpkix/certs
-%{__cp} %{SOURCE33} -f ./nss/tests/tools
-%{__cp} %{SOURCE34} -f ./nss/tests/libpkix/certs
-%{__cp} %{SOURCE35} -f ./nss/tests/libpkix/certs
 
 %patch2 -p0 -b .relro
 %patch3 -p0 -b .transitional
-%patch16 -p0 -b .539183
+#%patch16 -p0 -b .539183
 %patch40 -p0 -b .noocsptest
 %patch47 -p0 -b .templates
 %patch50 -p0 -b .iquote
@@ -297,19 +273,17 @@ pushd nss
 %patch150 -p1 -b .ssl2hello
 %patch152 -p1 -b .version-range-set
 %patch156 -p1 -b .skip-cavs
-%patch157 -p1 -b .privkey-mac
 %patch128 -R -p1 -b .sql-man-page
 %patch158 -p1 -b .sql-default-tests
 %patch159 -p1 -b .dc
 %patch160 -p1 -b .restore-pkcs12-defaults
-%patch200 -p1 -b .no-small-primes
-%patch201 -p1 -b .fix-sdb-timeout
-%patch202 -p1 -b .fix-ssl-alerts
-%patch203 -p1 -b .fix-pkcs12-policy
-%patch300 -p1 -b .oldsoft
-%patch301 -p1 -b .brew
-%patch400 -p1 -b .cve-2021-43527
-%patch401 -p1 -b .cve-2021-43527-test
+%patch161 -p1 -b .brew
+%patch162 -R -p1 -b .distrusted-certs
+
+%patch200 -p1 -b .skip-pwdecrypt-time
+%patch300 -p1 -b .remove-explicit-ipv4
+%patch301 -p1 -b .client-cert-crash
+%patch302 -p1 -b .fix-pkcs12-null
 popd
 
 #########################################################
@@ -428,6 +402,11 @@ export POLICY_PATH="/etc/pki/nss-legacy"
 %{__mkdir_p} ./dist/private/nss
 %{__mv} ./nss/verref.h ./dist/private/nss/verref.h
 
+# gtests require a newer version of g++ than we have natively on rhel 7.9
+# first build nss proper with our native tools
+%if %{without gtests}
+export NSS_DISABLE_GTESTS=1
+%endif
 %{__make} -C ./nss all
 %{__make} -C ./nss latest
 
@@ -532,6 +511,10 @@ export USE_64
 export NSS_BLTEST_NOT_AVAILABLE=1
 
 export NSS_FORCE_FIPS=1
+export NSS_FIPS_VERSION="%{name}\ %{version}-%{srpmhash}"
+eval $(sed -n 's/^\(\(NAME\|VERSION_ID\)=.*\)/OS_\1/p' /etc/os-release | sed -e 's/ /\\ /g')
+export FIPS_MODULE_OS="$OS_NAME\ ${OS_VERSION_ID%%.*}"
+export NSS_FIPS_MODULE_ID="${FIPS_MODULE_OS}\ ${NSS_FIPS_VERSION}"
 
 # needed for the fips mangling test
 export SOFTOKEN_LIB_DIR=%{_libdir}
@@ -544,6 +527,7 @@ export GTESTFILTER='-TlsConnectTest.DisallowSSLv3HelloWithTLSv13Enabled'
 # This is necessary because the test suite tests algorithms that are
 # disabled by the system policy.
 export NSS_IGNORE_SYSTEM_POLICY=1
+export NSS_SKIP_PWDECRYPT_TIME="true"
 
 # enable the following line to force a test failure
 # find ./nss -name \*.chk | xargs rm -f
@@ -589,10 +573,14 @@ export NSS_DEFAULT_DB_TYPE=dbm  #in RHEL 7, the default db is sql, but we want
                                 # standard to test dbm, or upgradedb will fail
 %global nss_full_cycles "standard pkix upgradedb sharedb threadunsafe"
 %global nss_cycles "standard pkix upgradedb sharedb"
-%global nss_full_tests "libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains ec gtests ssl_gtests"
-%global nss_tests "libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains ec gtests ssl_gtests"
+%global nss_full_tests "libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains ec"
+%global nss_tests "libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains ec"
 %ifarch x86_64
 %global nss_cycles "standard pkix upgradedb sharedb threadunsafe"
+%endif
+%if %{with gtests}
+%global nss_full_tests "%{nss_full_tests} gtests ssl_gtests"
+%global nss_tests "%{nss_tests} ssl_gtests"
 %endif
 #  nss_ssl_tests: crl bypass_normal normal_bypass normal_fips fips_normal iopr
 #  nss_ssl_run: cov auth stress
@@ -605,11 +593,14 @@ export NSS_DEFAULT_DB_TYPE=dbm  #in RHEL 7, the default db is sql, but we want
 # Temporarily disabling tests for s390
 %ifarch s390
 %global nss_ssl_run "cov auth"
-%global nss_tests "libpkix cert dbtests tools sdr crmf smime ocsp merge pkits ec gtests"
+%global nss_tests "libpkix cert dbtests tools sdr crmf smime ocsp merge pkits ec"
 %endif
 %ifarch s390x
 %global nss_ssl_run "cov auth"
-%global nss_tests "libpkix cert dbtests tools sdr crmf smime ocsp merge pkits ec gtests"
+%global nss_tests "libpkix cert dbtests tools sdr crmf smime ocsp merge pkits ec"
+%endif
+%if %{with gtests}
+%global nss_tests "%{nss_tests} gtests"
 %endif
 #  nss_ssl_tests: crl bypass_normal normal_bypass normal_fips fips_normal iopr
 soft=$(rpm -q nss-softokn)
@@ -718,7 +709,7 @@ do
 done
 
 # Copy the binaries we ship as unsupported
-for file in atob btoa derdump listsuites ocspclnt pp selfserv signtool strsclnt symkeyutil tstclnt vfyserv vfychain
+for file in atob btoa derdump listsuites ocspclnt pp selfserv signtool strsclnt symkeyutil tstclnt vfyserv vfychain validation
 do
   %{__install} -p -m 755 dist/*.OBJ/bin/$file $RPM_BUILD_ROOT/%{unsupported_tools_directory}
 done
@@ -855,6 +846,7 @@ fi
 %{unsupported_tools_directory}/strsclnt
 %{unsupported_tools_directory}/symkeyutil
 %{unsupported_tools_directory}/tstclnt
+%{unsupported_tools_directory}/validation
 %{unsupported_tools_directory}/vfyserv
 %{unsupported_tools_directory}/vfychain
 # instead of %%{_mandir}/man*/* let's list them explicitely
@@ -950,6 +942,19 @@ fi
 
 
 %changelog
+* Thu Jul 21 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-4
+- fix regression for pkcs12.
+
+* Wed Jul 6 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-3
+- fix crash in curl. better fix for the regression below
+
+* Sat Jun 11 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-2
+- fix regressions found in test suite
+
+* Wed Jun 8 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-1
+- Rebase to NSS 3.79
+- Set FIPS Module ID
+
 * Thu Nov 18 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-4
 - fix CVE-2021-43527
 
