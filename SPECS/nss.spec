@@ -1,6 +1,7 @@
-%global nspr_build_version 4.25.0
-%global nspr_version 4.25.0
-%global nss_version 3.67.0
+%global nspr_build_version 4.34.0-3
+%global nspr_release -3
+%global nspr_version 4.34.0
+%global nss_version 3.79.0
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global saved_files_dir %{_libdir}/nss/saved
 %global dracutlibdir %{_prefix}/lib/dracut
@@ -44,13 +45,28 @@ rpm.define(string.format("nss_release_tag NSS_%s_RTM",
            string.gsub(rpm.expand("%nss_archive_version"), "%.", "_")))
 }
 
+# This is taken from gnutls.spec
+%define srpmhash() %{lua:
+local files = rpm.expand("%_specdir/nss.spec")
+for i, p in ipairs(patches) do
+   files = files.." "..p
+end
+for i, p in ipairs(sources) do
+   files = files.." "..p
+end
+local sha256sum = assert(io.popen("cat "..files.."| sha256sum"))
+local hash = sha256sum:read("*a")
+sha256sum:close()
+print(string.sub(hash, 0, 16))
+}
+
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          7%{?dist}
+Release:          10%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
-Requires:         nspr >= %{nspr_version}
+Requires:         nspr >= %{nspr_version}%{nspr_release}
 Requires:         nss-util >= %{nss_version}
 # TODO: revert to same version as nss once we are done with the merge
 Requires:         nss-softokn%{_isa} >= %{nss_version}
@@ -93,12 +109,9 @@ Source25:         key3.db.xml
 Source26:         key4.db.xml
 Source27:         secmod.db.xml
 Source28:         nss-p11-kit.config
-Source30:         PayPalEE.cert
 
 # To inject hardening flags for DSO
 Patch1:           nss-dso-ldflags.patch
-# Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=617723
-Patch2:           nss-539183.patch
 # This patch uses the GCC -iquote option documented at
 # http://gcc.gnu.org/onlinedocs/gcc/Directory-Options.html#Directory-Options
 # to give the in-tree headers a higher priority over the system headers,
@@ -138,29 +151,22 @@ Patch40:          nss-3.66-disable-signature-policies.patch
 Patch45:          nss-3.66-disable-external-host-test.patch
 # Local patch: restore old pkcs 12 defaults on old version of rhel
 Patch50:          nss-3.66-restore-old-pkcs12-default.patch
+# Local Patch: restore expired distrusted certs for now
+Patch51:          nss-3.79-revert-distrusted-certs.patch
+# Local Patch: update fipsdefaults to AES
+Patch52:          nss-3.79-pkcs12-fips-defaults.patch
 
-# Patches that should be upstreamed, and (hopefully) will disappear next
-# rebase
-# Need upstream bug
-Patch219:         nss-3.44-kbkdf-coverity.patch
-# no upsteam bug yet
-Patch225:         nss-3.67-fix-private-key-mac.patch
-# no upstream bug yet
-Patch229:         nss-3.53.1-measure-fix.patch
-# no upstream bug yet
-Patch230:         nss-3.66-no-small-primes.patch
-# no upstream bug yet
-Patch232:         nss-3.66-fix-gtest-parsing.patch
-# no upstream bug yet
-Patch233:         nss-3.67-fix-coverity-issues.patch
-# no upstream bug yet
-Patch234:         nss-3.67-fix-sdb-timeout.patch
-# no upstream bug yet
-Patch235:         nss-3.67-fix-ssl-alerts.patch
-Patch300:         nss-3.67-cve-2021-43527.patch
-Patch301:         nss-3.67-cve-2021-43527-test.patch
-
-
+# https://bugzilla.redhat.com/show_bug.cgi?id=1774659
+Patch60:          nss-3.79-dbtool.patch
+Patch61:          nss-3.79-dont-verify-default.patch
+# https://bugzilla.redhat.com/show_bug.cgi?id=1774654
+Patch63:          nss-3.79-fix-client-cert-crash.patch
+# https://bugzilla.redhat.com/show_bug.cgi?id=1767883
+Patch64:          nss-3.79-rhel-8-fips-signature-policy.patch
+Patch65:          nss-3.79-enable-POST-rerun.patch
+Patch66:          nss-3.79-increase-pbe-cache.patch
+Patch67:          nss-3.79-pkcs12-fix-null-password.patch
+Patch68:          nss-3.79-fips.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -203,7 +209,7 @@ Provides:         nss-static = %{version}-%{release}
 Requires:         nss%{?_isa} = %{version}-%{release}
 Requires:         nss-util-devel
 Requires:         nss-softokn-devel
-Requires:         nspr-devel >= %{nspr_version}
+Requires:         nspr-devel >= %{nspr_version}%{nspr_release}
 Requires:         pkgconfig
 BuildRequires:    xmlto
 
@@ -224,7 +230,7 @@ low level services.
 
 %package util
 Summary:          Network Security Services Utilities Library
-Requires:         nspr >= %{nspr_version}
+Requires:         nspr >= %{nspr_version}%{nspr_release}
 
 %description util
 Utilities for Network Security Services and the Softoken module
@@ -232,7 +238,7 @@ Utilities for Network Security Services and the Softoken module
 %package util-devel
 Summary:          Development libraries for Network Security Services Utilities
 Requires:         nss-util%{?_isa} = %{version}-%{release}
-Requires:         nspr-devel >= %{nspr_version}
+Requires:         nspr-devel >= %{nspr_version}%{nspr_release}
 Requires:         pkgconfig
 
 %description util-devel
@@ -241,7 +247,7 @@ Header and library files for doing development with Network Security Services.
 
 %package softokn
 Summary:          Network Security Services Softoken Module
-Requires:         nspr >= %{nspr_version}
+Requires:         nspr >= %{nspr_version}%{nspr_release}
 Requires:         nss-util >= %{version}-%{release}
 Requires:         nss-softokn-freebl%{_isa} >= %{version}-%{release}
 
@@ -278,7 +284,7 @@ Developers should rely only on the officially supported NSS public API.
 Summary:          Development libraries for Network Security Services
 Requires:         nss-softokn%{?_isa} = %{version}-%{release}
 Requires:         nss-softokn-freebl-devel%{?_isa} = %{version}-%{release}
-Requires:         nspr-devel >= %{nspr_version}
+Requires:         nspr-devel >= %{nspr_version}%{nspr_release}
 Requires:         nss-util-devel >= %{version}-%{release}
 Requires:         pkgconfig
 BuildRequires:    nspr-devel >= %{nspr_build_version}
@@ -290,14 +296,11 @@ Header and library files for doing development with Network Security Services.
 %prep
 %autosetup -N -n %{name}-%{nss_archive_version}
 pushd nss
-%autopatch -p1
+%autopatch -p1 
 popd
 
 # https://bugzilla.redhat.com/show_bug.cgi?id=1247353
 find nss/lib/libpkix -perm /u+x -type f -exec chmod -x {} \;
-
-#update paypal cert (git binary patches don't work with autopatch)
-cp %{SOURCE30} nss/tests/libpkix/certs/
 
 %build
 
@@ -312,7 +315,14 @@ export FREEBL_LOWHASH=1
 # uncomment if the iquote patch is activated
 export IN_TREE_FREEBL_HEADERS_FIRST=1
 
+# FIPS related defines
 export NSS_FORCE_FIPS=1
+export NSS_FIPS_VERSION="%{name}\ %{version}-%{srpmhash}"
+eval $(sed -n 's/^\(\(NAME\|VERSION_ID\)=.*\)/OS_\1/p' /etc/os-release | sed -e 's/ /\\ /g')
+export FIPS_MODULE_OS="$OS_NAME\ ${OS_VERSION_ID%%.*}"
+export NSS_FIPS_MODULE_ID="${FIPS_MODULE_OS}\ ${NSS_FIPS_VERSION}"
+export NSS_FIPS_140_3=1
+export NSS_ENABLE_FIPS_INDICATORS=1
 
 # Enable compiler optimizations and disable debugging code
 export BUILD_OPT=1
@@ -603,7 +613,7 @@ do
 done
 
 # Copy the binaries we ship as unsupported
-for file in bltest ecperf fbectest fipstest shlibsign atob btoa derdump listsuites ocspclnt pp selfserv signtool strsclnt symkeyutil tstclnt vfyserv vfychain
+for file in bltest dbtool ecperf fbectest fipstest shlibsign atob btoa derdump listsuites ocspclnt pp selfserv signtool strsclnt symkeyutil tstclnt validation vfyserv vfychain
 do
   install -p -m 755 dist/*.OBJ/bin/$file $RPM_BUILD_ROOT/%{unsupported_tools_directory}
 done
@@ -728,6 +738,7 @@ update-crypto-policies --no-reload &> /dev/null || :
 %{unsupported_tools_directory}/strsclnt
 %{unsupported_tools_directory}/symkeyutil
 %{unsupported_tools_directory}/tstclnt
+%{unsupported_tools_directory}/validation
 %{unsupported_tools_directory}/vfyserv
 %{unsupported_tools_directory}/vfychain
 # instead of %%{_mandir}/man*/* let's list them explicitly
@@ -885,6 +896,7 @@ update-crypto-policies --no-reload &> /dev/null || :
 %dir %{saved_files_dir}
 %dir %{unsupported_tools_directory}
 %{unsupported_tools_directory}/bltest
+%{unsupported_tools_directory}/dbtool
 %{unsupported_tools_directory}/ecperf
 %{unsupported_tools_directory}/fbectest
 %{unsupported_tools_directory}/fipstest
@@ -932,6 +944,46 @@ update-crypto-policies --no-reload &> /dev/null || :
 
 
 %changelog
+* Thu Aug 11 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-11
+- Fix QA found failures:
+-  remove extra '+' from sslpolicy.txt file causing test error values
+-  only use GRND_RANDOM if the kernel is in FIPS mode.
+
+* Fri Aug 5 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-9
+- FIPS 140-3 changes
+
+* Wed Jul 13 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-8
+- Update fips default for pk12util to AES rather than TDES
+- Fix bug in pkcs12 files with null passwords
+
+* Wed Jul 6 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-7
+- Better fix for test regressions
+
+* Mon Jun 27 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-6
+- fix nss.spec so it works in a rhel-8.1.0 buildroot
+
+* Mon Jun 20 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-5
+- FIPS 140-3 changes
+-  Reject Small RSA keys, 1024 bit keys are marked as FIP OK when verifying, reject
+   signature keys by policy
+-  Allow applications to retrigger selftests on demand.
+
+* Fri Jun 17 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-4
+- Fix pkgconfig output
+
+* Wed Jun 15 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-3
+- NSR Coverity fix changed selfserv from passive to active, change it back
+
+* Sat Jun 11 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-2
+- Fix regressions found in test suites.
+
+* Thu Jun 2 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-1
+- Rebase to NSS 3.79
+- Set FIPS Module ID
+- skip attribute verification on attributes with default values
+- don't export trust objects if they are default trust objects from dbm
+- add dbtool to nss-tools
+
 * Thu Nov 18 2021 Bob Relyea <rrelyea@redhat.com> - 3.67.0-7
 - Fix CVE 2021 43527
 
