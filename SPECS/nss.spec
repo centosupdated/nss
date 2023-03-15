@@ -63,7 +63,7 @@ print(string.sub(hash, 0, 16))
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          10%{?dist}
+Release:          11%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Requires:         nspr >= %{nspr_version}%{nspr_release}
@@ -167,6 +167,9 @@ Patch65:          nss-3.79-enable-POST-rerun.patch
 Patch66:          nss-3.79-increase-pbe-cache.patch
 Patch67:          nss-3.79-pkcs12-fix-null-password.patch
 Patch68:          nss-3.79-fips.patch
+# cve 2023-0767, remove on rebase to nss 3.88.1 or later
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1804640
+Patch70:          cve-2023-0767.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -944,7 +947,10 @@ update-crypto-policies --no-reload &> /dev/null || :
 
 
 %changelog
-* Thu Aug 11 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-11
+* Wed Mar 8 2023 Bob Relyea <rrelyea@redhat.com> - 3.79.0-11
+- Fix CVE-2023-0767
+
+* Thu Aug 11 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-10
 - Fix QA found failures:
 -  remove extra '+' from sslpolicy.txt file causing test error values
 -  only use GRND_RANDOM if the kernel is in FIPS mode.
