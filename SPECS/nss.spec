@@ -42,7 +42,7 @@ rpm.define(string.format("nss_archive_version %s",
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          4%{?dist}
+Release:          5%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -164,6 +164,9 @@ Patch161: nss-3.66-disable-external-host-test.patch
 # keep expired distrusted certs
 Patch162: nss-3.79-distrusted-certs.patch
 #-----------------------------------
+# cve 2023-0767, remove on rebase to nss 3.88.1 or later
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1804640
+Patch170: cve-2023-0767.patch
 
 # remove when nss-softokn is 3.79 during builds
 Patch200: nss-3.79-skip-pwdecrypt-time.patch
@@ -279,6 +282,7 @@ pushd nss
 %patch160 -p1 -b .restore-pkcs12-defaults
 %patch161 -p1 -b .brew
 %patch162 -R -p1 -b .distrusted-certs
+%patch170 -p1 -b .cve-2023-0767
 
 %patch200 -p1 -b .skip-pwdecrypt-time
 %patch300 -p1 -b .remove-explicit-ipv4
@@ -942,6 +946,9 @@ fi
 
 
 %changelog
+* Wed Mar 8 2023 Bob Relyea <rrelyea@redhat.com> - 3.79.0-5
+- fix CVE-2023-0767
+
 * Thu Jul 21 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-4
 - fix regression for pkcs12.
 
