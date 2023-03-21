@@ -1,6 +1,6 @@
 %global nss_version 3.79.0
 %global nspr_version 4.34.0
-%global baserelease 14
+%global baserelease 17
 %global nss_release %baserelease
 # NOTE: To avoid NVR clashes of nspr* packages:
 # use "%%global nspr_release %%[%%baserelease+n]" to handle offsets when
@@ -175,6 +175,12 @@ Patch55:          nss-3.79-enable-POST-rerun.patch
 Patch56:          nss-3.79-increase-pbe-cache.patch
 Patch57:          nss-3.79-pkcs12-fix-null-password.patch
 Patch58:          nss-3.79-fips.patch
+Patch60:          nss-3.79-rsa-pss-salt-fips.patch
+Patch61:          nss-3.79-fips-review.patches
+
+# cve 2023-0767, remove on rebase to nss 3.88.1 or later
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1804640
+Patch70:          cve-2023-0767.patch
 
 Patch100:         nspr-config-pc.patch
 Patch101:         nspr-gcc-atomics.patch
@@ -1165,6 +1171,18 @@ update-crypto-policies &> /dev/null || :
 
 
 %changelog
+* Thu Mar 16 2023 Bob Relyea <rrelyea@redhat.com> - 3.79.0-17
+- fix consistency return errors. We shouldn't lock the FIPS
+  token if the application asked for invalid DH parameters on
+  on keygen.
+
+* Mon Mar 13 2023 Bob Relyea <rrelyea@redhat.com> - 3.79.0-16
+- Add check for RSA PSS Salt required by FIPS
+- Update fips_algorithms.sh according to the review.
+
+* Thu Mar 2 2023 Bob Relyea <rrelyea@redhat.com> - 3.79.0-15
+- Fix CVE-2023-0767
+
 * Wed Aug 24 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-14
 - Update fips_algorithms.h to match the final FIPS requirements
 - Disable delegated credentials
