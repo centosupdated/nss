@@ -1,6 +1,6 @@
 %global nss_version 3.79.0
 %global nspr_version 4.34.0
-%global baserelease 13
+%global baserelease 14
 %global nss_release %baserelease
 # NOTE: To avoid NVR clashes of nspr* packages:
 # use "%%global nspr_release %%[%%baserelease+n]" to handle offsets when
@@ -126,6 +126,9 @@ Source22:         pkcs11.txt.xml
 Source24:         cert9.db.xml
 Source26:         key4.db.xml
 Source28:         nss-p11-kit.config
+# fips algorithms are tied to the red hat validation, others
+# will have their own validation
+Source30:         fips_algorithms.h
 
 Source100:        nspr-%{nspr_archive_version}.tar.gz
 Source101:        nspr-config.xml
@@ -156,6 +159,8 @@ Patch33:          nss-no-dbm-man-page.patch
 Patch34:          nss-3.71-fix-lto-gtests.patch
 # camellia pkcs12 docs.
 Patch35:          nss-3.71-camellia-pkcs12-doc.patch
+# disable delegated credentials
+Patch36:          nss-disable-dc.patch
 
 # patches that expect to be upstreamed
 # https://bugzilla.mozilla.org/show_bug.cgi?id=1774659
@@ -347,10 +352,16 @@ pushd nspr
 %patch120 -p1 -b .server-passive
 popd
 
+
 pushd nss
 %autopatch -p1 -M 99
 %patch300 -R -p1
 popd
+
+# copy the fips_algorithms.h for this release
+# this file is release specific and matches what
+# each vendors claim in their own FIPS certification
+cp %{SOURCE30} nss/lib/softoken/
 
 # https://bugzilla.redhat.com/show_bug.cgi?id=1247353
 find nss/lib/libpkix -perm /u+x -type f -exec chmod -x {} \;
@@ -1154,6 +1165,10 @@ update-crypto-policies &> /dev/null || :
 
 
 %changelog
+* Wed Aug 24 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-14
+- Update fips_algorithms.h to match the final FIPS requirements
+- Disable delegated credentials
+
 * Wed Aug 24 2022 Bob Relyea <rrelyea@redhat.com> - 3.79.0-13
 - remove OAEP from the FIPS indicators
 
