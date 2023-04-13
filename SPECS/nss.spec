@@ -1,6 +1,6 @@
 %global nss_version 3.79.0
 %global nspr_version 4.34.0
-%global baserelease 17
+%global baserelease 18
 %global nss_release %baserelease
 # NOTE: To avoid NVR clashes of nspr* packages:
 # use "%%global nspr_release %%[%%baserelease+n]" to handle offsets when
@@ -1171,6 +1171,9 @@ update-crypto-policies &> /dev/null || :
 
 
 %changelog
+* Fri Mar 17 2023 Bob Relyea <rrelyea@redhat.com> - 3.79.0-18
+- fix memory leak, add generator test in FIPS mode.
+
 * Thu Mar 16 2023 Bob Relyea <rrelyea@redhat.com> - 3.79.0-17
 - fix consistency return errors. We shouldn't lock the FIPS
   token if the application asked for invalid DH parameters on
