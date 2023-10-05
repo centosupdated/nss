@@ -1,14 +1,14 @@
-%global nspr_version 4.34.0
-%global nss_util_version 3.79.0
+%global nspr_version 4.35.0
+%global nss_util_version 3.90.0
 %global nss_util_build -1
 # adjust to the version that gets submitted for FIPS validation
 # Attention: Separate softokn versions for build and runtime.
-%global nss_softokn_version 3.79.0
+%global nss_softokn_version 3.90.0
 %global runtime_required_softokn_build_version -1
 # Building NSS doesn't require the same version of softokn built for runtime.
-%global nss_softokn_build_version 3.67.0
+%global nss_softokn_build_version 3.90.0
 %global build_required_softokn_build_version -1
-%global nss_version 3.79.0
+%global nss_version 3.90.0
 
 %global unsupported_tools_directory %{_libdir}/nss/unsupported-tools
 %global allTools "certutil cmsutil crlutil derdump modutil nss-policy-check pk12util pp signtool signver ssltap vfychain vfyserv"
@@ -42,7 +42,7 @@ rpm.define(string.format("nss_archive_version %s",
 Summary:          Network Security Services
 Name:             nss
 Version:          %{nss_version}
-Release:          5%{?dist}
+Release:          2%{?dist}
 License:          MPLv2.0
 URL:              http://www.mozilla.org/projects/security/pki/nss/
 Group:            System Environment/Libraries
@@ -163,20 +163,22 @@ Patch160:nss-3.66-restore-old-pkcs12-default.patch
 Patch161: nss-3.66-disable-external-host-test.patch
 # keep expired distrusted certs
 Patch162: nss-3.79-distrusted-certs.patch
-#-----------------------------------
-# cve 2023-0767, remove on rebase to nss 3.88.1 or later
-# https://bugzilla.mozilla.org/show_bug.cgi?id=1804640
-Patch170: cve-2023-0767.patch
+# already upstream patches to deal with curve 25519
+Patch163: nss-3.90-no-dbm-25519.patch
+# already upstream - increases certutil timeout for slower machines
+# https://bugzilla.mozilla.org/show_bug.cgi?id=1835357
+Patch164: nss-3.90-certutil-dump-speed.patch
+# restore test patch that has not been upstreamed
+Patch165: nss-3.67-cve-2021-43527-test.patch
+# disable ech
+Patch166: nss-3.90-disable-ech.patch
 
-# remove when nss-softokn is 3.79 during builds
-Patch200: nss-3.79-skip-pwdecrypt-time.patch
 
 # patches that just need to be upstreamed
 Patch300: nss-3.79-r7-remove-explicit-ipv4.patch
-Patch301: nss-3.79-fix-client-cert-crash.patch
-Patch302: nss-3.79-pkcs12-fix-null-password.patch
 
-
+#ems policy. needs to upstream
+Patch301:          nss-3.90-add-ems-policy.patch
 
 %description
 Network Security Services (NSS) is a set of libraries designed to
@@ -282,12 +284,13 @@ pushd nss
 %patch160 -p1 -b .restore-pkcs12-defaults
 %patch161 -p1 -b .brew
 %patch162 -R -p1 -b .distrusted-certs
-%patch170 -p1 -b .cve-2023-0767
+%patch163 -p1 -b .no-dbm-25519
+%patch164 -p1 -b .certutil-dump-speed
+%patch165 -p1 -b .cve-2021-43527-test
+%patch166 -p1 -b .disable-ech
 
-%patch200 -p1 -b .skip-pwdecrypt-time
 %patch300 -p1 -b .remove-explicit-ipv4
-%patch301 -p1 -b .client-cert-crash
-%patch302 -p1 -b .fix-pkcs12-null
+%patch301 -p1 -b .ems
 popd
 
 #########################################################
@@ -391,6 +394,9 @@ export IN_TREE_FREEBL_HEADERS_FIRST=1
 
 ##### phase 2: build the rest of nss
 export NSS_BLTEST_NOT_AVAILABLE=1
+
+# uncomment if the iquote patch is activated
+export IN_TREE_FREEBL_HEADERS_FIRST=1
 
 export NSS_FORCE_FIPS=1
 
@@ -575,16 +581,19 @@ pushd ./nss/tests/
 #  don't need to run all the tests when testing packaging
 export NSS_DEFAULT_DB_TYPE=dbm  #in RHEL 7, the default db is sql, but we want
                                 # standard to test dbm, or upgradedb will fail
-%global nss_full_cycles "standard pkix upgradedb sharedb threadunsafe"
-%global nss_cycles "standard pkix upgradedb sharedb"
-%global nss_full_tests "libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains ec"
-%global nss_tests "libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains ec"
-%ifarch x86_64
-%global nss_cycles "standard pkix upgradedb sharedb threadunsafe"
+%ifnarch x86_64
+export NSS_EXPECTED_TIME=8
 %endif
 %if %{with gtests}
-%global nss_full_tests "%{nss_full_tests} gtests ssl_gtests"
-%global nss_tests "%{nss_tests} ssl_gtests"
+%define do_gtests gtests
+%define do_ssl_gtests ssl_gtests
+%endif
+%global nss_full_cycles "standard pkix upgradedb sharedb threadunsafe"
+%global nss_cycles "standard pkix upgradedb sharedb"
+%define nss_full_tests "libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains ec %{do_gtests} %{do_ssl_gtests}"
+%global nss_tests "libpkix cert dbtests tools fips sdr crmf smime ssl ocsp merge pkits chains ec %{do_gtests} %{do_ssl_gtests}"
+%ifarch x86_64
+%global nss_cycles "standard pkix upgradedb sharedb threadunsafe"
 %endif
 #  nss_ssl_tests: crl bypass_normal normal_bypass normal_fips fips_normal iopr
 #  nss_ssl_run: cov auth stress
@@ -597,15 +606,13 @@ export NSS_DEFAULT_DB_TYPE=dbm  #in RHEL 7, the default db is sql, but we want
 # Temporarily disabling tests for s390
 %ifarch s390
 %global nss_ssl_run "cov auth"
-%global nss_tests "libpkix cert dbtests tools sdr crmf smime ocsp merge pkits ec"
+%global nss_tests "libpkix cert dbtests tools sdr crmf smime ocsp merge pkits ec%{do_gtests}"
 %endif
 %ifarch s390x
 %global nss_ssl_run "cov auth"
-%global nss_tests "libpkix cert dbtests tools sdr crmf smime ocsp merge pkits ec"
+%global nss_tests "libpkix cert dbtests tools sdr crmf smime ocsp merge pkits ec%{do_gtests}"
 %endif
-%if %{with gtests}
-%global nss_tests "%{nss_tests} gtests"
-%endif
+
 #  nss_ssl_tests: crl bypass_normal normal_bypass normal_fips fips_normal iopr
 soft=$(rpm -q nss-softokn)
 soft_minor=${soft:14:2}
@@ -946,6 +953,15 @@ fi
 
 
 %changelog
+* Mon Aug 7 2023 Bob Relyea <rrelyea@redhat.com> - 3.90.0-2
+- fix EMS bug
+- disbale ECH
+- fix gtests in spec file
+- restore missing test case
+
+* Wed Jun 21 2023 Bob Relyea <rrelyea@redhat.com> - 3.90.0-1
+- Rebase to NSS 3.90
+
 * Wed Mar 8 2023 Bob Relyea <rrelyea@redhat.com> - 3.79.0-5
 - fix CVE-2023-0767
 
